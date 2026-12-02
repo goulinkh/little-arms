@@ -23,6 +23,7 @@ Settings {
     property string colorScheme: "auto"               // auto, light, dark
     property string cornerStyle: "rex"                // rex, hyprland
     property bool tintWithTheme: true
+    property real chromeOpacity: 1.0                  // sidebar and window background, 0.3..1
     property string paneDensity: "comfortable"        // comfortable, compact
     property int terminalPaddingX: 10
     property int terminalPaddingY: 8

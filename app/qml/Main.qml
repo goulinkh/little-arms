@@ -25,7 +25,7 @@ Window {
     readonly property bool roundedCorners: Style.windowControls && root.visibility === Window.Windowed
                                            && (windowFrame.graphicsApi === GraphicsInfo.OpenGL
                                                || windowFrame.graphicsApi === GraphicsInfo.Vulkan)
-    color: roundedCorners ? "transparent" : Style.t.chrome
+    color: roundedCorners ? "transparent" : Style.chromeBackground
     onClosing: close => {
         // Closing via the WM while a `-e` launch failed or never reached Rex
         // exits 1, matching Close / Escape / Enter. Rejecting the default close
@@ -1643,7 +1643,7 @@ Window {
             anchors.fill: parent
             z: -1
             visible: root.roundedCorners
-            color: Style.t.chrome
+            color: Style.chromeBackground
         }
         Component.onCompleted: {
             for (const child of Array.from(root.contentItem.children)) {

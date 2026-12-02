@@ -45,6 +45,9 @@ var rows = [
     { key: "tintWithTheme", page: "interface", section: "Appearance", control: "switch",
       title: "Tint with theme", desc: "Apply the selected theme's colors to interface surfaces.",
       action: "client.setting.interface.appearance.tint", paletteTitle: "Tint with Theme" },
+    { key: "chromeOpacity", page: "interface", section: "Appearance", control: "slider",
+      min: 0.3, max: 1.0, step: 0.05, unit: "%", title: "Background opacity",
+      desc: "Let the desktop show through the sidebar and the background around panes. Compositors that blur translucent windows (Hyprland, Blur my Shell on GNOME) blur it." },
 
     { key: "toolbarLayout", page: "interface", section: "Toolbar", control: "segmented",
       title: "Toolbar layout", desc: "Place the toolbar and its tabs above or below the panes, or on the left or right of the window.",

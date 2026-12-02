@@ -21,6 +21,11 @@ QtObject {
                                            || (Prefs.windowControls !== "hide" && !Theme.onHyprland())
     // libadwaita's window corner radius, for our own frame on GNOME.
     readonly property real windowRadius: 15
+    // The window background around the panes (the sidebar sits on it).
+    // Below 1 the window turns translucent, and compositors that blur what's
+    // behind translucent windows (Hyprland, Blur my Shell on GNOME) blur it.
+    // Panes and popovers stay opaque.
+    readonly property color chromeBackground: Qt.alpha(t.chrome, Math.max(0.3, Math.min(1.0, Prefs.chromeOpacity)))
     readonly property real motionScale: Prefs.animationStyle === "natural" ? 1.5 : 1
 
     readonly property color activeBorderColor: {
