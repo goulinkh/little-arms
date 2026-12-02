@@ -113,11 +113,11 @@ void Notifier::send(const QString &title, const QString &body, const QString &se
     // Arguments go straight to the process (no shell), after `--` so a title
     // can't read as a flag.
     auto *proc = new QProcess(this);
-    QStringList args{QStringLiteral("--app-name=Little Arms"), QStringLiteral("--icon=little-arms"),
+    QStringList args{QStringLiteral("--app-name=Rex"), QStringLiteral("--icon=rex"),
                      QStringLiteral("--action=default=Open"), QStringLiteral("--print-id"), QStringLiteral("--wait")};
     if (!replaceId.isEmpty())
         args << QStringLiteral("--replace-id=") + replaceId;
-    args << QStringLiteral("--") << (title.isEmpty() ? QStringLiteral("Little Arms") : title) << body;
+    args << QStringLiteral("--") << (title.isEmpty() ? QStringLiteral("Rex") : title) << body;
     proc->setProgram(QStringLiteral("notify-send"));
     proc->setArguments(args);
     m_pending.insert(key, Pending{proc, QString(), std::nullopt});

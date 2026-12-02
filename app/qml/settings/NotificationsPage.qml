@@ -131,7 +131,7 @@ Flickable {
             }
             SettingRow {
                 title: "Show system notifications"
-                desc: "Send a desktop notification when a program reports a status while Little Arms is in the background."
+                desc: "Send a desktop notification when a program reports a status while Rex is in the background."
                 SettingSwitch {
                     checked: Prefs.showsProgramActivityNotifications
                     enabled: Notifier.available

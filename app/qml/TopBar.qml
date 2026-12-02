@@ -34,6 +34,9 @@ Item {
 
     implicitHeight: 44
 
+    // The bar's empty space is the window's title bar.
+    WindowDragArea { anchors.fill: parent; z: -1 }
+
     Row {
         id: leading
         anchors.left: parent.left
@@ -341,6 +344,14 @@ Item {
         }
         IconButton { icon: "command"; onClicked: bar.paletteRequested("") }
         IconButton { icon: "plus"; iconSize: 17; onClicked: Nav.run("client.tab.new") }
+        Rectangle {
+            visible: Style.windowControls
+            anchors.verticalCenter: parent.verticalCenter
+            width: 13; height: 16
+            color: "transparent"
+            Rectangle { anchors.centerIn: parent; width: 1; height: parent.height; color: Style.t.divider }
+        }
+        WindowControls { visible: Style.windowControls; anchors.verticalCenter: parent.verticalCenter }
     }
 
     function toggleActivity() {

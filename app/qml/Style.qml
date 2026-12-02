@@ -15,6 +15,10 @@ QtObject {
     readonly property string monoFont: Prefs.terminalFontFamily || t.monoFont
     // Hyprland's animations off, or Settings > Interface > Animation > Off.
     readonly property bool reduceMotion: t.reduceMotion || Prefs.animationStyle === "off"
+    // Draw our own minimize/maximize/close and window dragging: everywhere
+    // but Hyprland (which manages windows itself), unless set otherwise.
+    readonly property bool windowControls: Prefs.windowControls === "show"
+                                           || (Prefs.windowControls !== "hide" && !Theme.onHyprland())
     readonly property real motionScale: Prefs.animationStyle === "natural" ? 1.5 : 1
 
     readonly property color activeBorderColor: {

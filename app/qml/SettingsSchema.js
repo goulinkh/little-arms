@@ -82,6 +82,10 @@ var rows = [
       showIf: function (p) { return p.toolbarLayout === "left" || p.toolbarLayout === "right"; } },
     { key: "showsNavigationButtons", page: "interface", section: "Window", control: "switch",
       title: "Show Back and Forward buttons", desc: "Step through the panes you've focused, like a browser." },
+    { key: "windowControls", page: "interface", section: "Window", control: "menu",
+      title: "Window controls", desc: "Minimize, maximize and close buttons in the toolbar, for desktops that don't manage windows from the keyboard.",
+      choices: [{ id: "auto", title: "Automatic" }, { id: "show", title: "Show" }, { id: "hide", title: "Hide" }],
+      action: "client.setting.interface.window.controls", paletteTitle: "Window Controls" },
 
     { key: "vimMotionsInSearch", page: "interface", section: "Keyboard", control: "switch",
       title: "Vim motions in list search fields", desc: "Ctrl+J and Ctrl+K move the highlight in the command palette and pickers." },

@@ -16,6 +16,7 @@ Settings {
     property real sidebarWidth: 240
     property int sidebarTextSize: 0                   // 0 = system, 11..16 px
     property bool showsNavigationButtons: false
+    property string windowControls: "auto"            // auto (not on Hyprland), show, hide
     property bool vimMotionsInSearch: true
 
     // Appearance & panes.

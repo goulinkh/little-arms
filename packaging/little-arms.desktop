@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Little Arms
+Name=Rex
 GenericName=Terminal Multiplexer
 Comment=Native Linux client for Rex
 Exec=little-arms %U
-Icon=little-arms
+Icon=rex
 Terminal=false
 Categories=System;TerminalEmulator;
 Keywords=rex;terminal;shell;multiplexer;tmux;ssh;

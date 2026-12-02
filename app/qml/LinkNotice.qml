@@ -27,11 +27,11 @@ Rectangle {
     function forwarded(hostLabel, original, url) {
         show(false, "Forwarding " + authority(original) + " from " + hostLabel, "Forwarded", url);
     }
-    function failure(text, short) { show(true, text, short || "Can't open", ""); }
-    function show(isError, text, short, url) {
+    function failure(text, shortText) { show(true, text, shortText || "Can't open", ""); }
+    function show(isError, text, shortText, url) {
         failed = isError;
         message = text;
-        shortMessage = short;
+        shortMessage = shortText;
         link = url;
         copiedTimer.stop();
         shown = true;

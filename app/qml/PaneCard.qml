@@ -150,6 +150,9 @@ Item {
     }
 
     readonly property bool multiFloating: floatingPane && outerEdges !== 15
+    // A tiled pane along the top of the window: its header is the window's
+    // title bar, so dragging it moves the window rather than the pane.
+    readonly property bool movesWindow: Style.windowControls && !floatingPane && (outerEdges & 2) !== 0
     readonly property real tlRadius: !floatingPane || ((outerEdges & 3) === 3) ? Style.radius : 0
     readonly property real trRadius: !floatingPane || ((outerEdges & 6) === 6) ? Style.radius : 0
     readonly property real blRadius: !floatingPane || ((outerEdges & 9) === 9) ? Style.radius : 0
@@ -192,24 +195,47 @@ Item {
             color: body.color
         }
 
-        // Press to focus, drag to move, double-click to zoom.
+        // Press to focus, drag to move (the pane, or the window from a pane
+        // along its top), double-click to zoom.
         MouseArea {
             id: drag
+            // Where a window move started, and whether the compositor has it.
+            property point windowPress: Qt.point(-1, -1)
+            property bool windowMoving: false
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton
             preventStealing: true
-            cursorShape: pressed && !card.filling ? Qt.ClosedHandCursor : Qt.ArrowCursor
+            cursorShape: pressed && !card.filling && !card.movesWindow ? Qt.ClosedHandCursor : Qt.ArrowCursor
             onPressed: mouse => {
                 // A click on the header picks this pane, keyboard and all
                 // (from the sidebar filter, say), as a click in it does.
                 Nav.engaged = true;
                 card.requestFocus(card.blockId, true);
                 card.takeFocus();
+                windowMoving = false;
+                windowPress = Qt.point(mouse.x, mouse.y);
+                if (card.movesWindow) return;
                 if (!card.filling) card.headerPressed(mapToItem(card.parent, mouse.x, mouse.y));
             }
-            onPositionChanged: mouse => card.headerDragged(mapToItem(card.parent, mouse.x, mouse.y))
-            onReleased: mouse => card.headerReleased(mapToItem(card.parent, mouse.x, mouse.y))
-            onCanceled: card.headerCanceled()
+            onPositionChanged: mouse => {
+                if (!card.movesWindow) {
+                    card.headerDragged(mapToItem(card.parent, mouse.x, mouse.y));
+                    return;
+                }
+                if (windowMoving || !pressed) return;
+                if (Math.abs(mouse.x - windowPress.x) + Math.abs(mouse.y - windowPress.y) < 6) return;
+                // The compositor takes the pointer from here to the release.
+                windowMoving = true;
+                card.Window.window.startSystemMove();
+            }
+            onReleased: mouse => {
+                windowMoving = false;
+                if (!card.movesWindow) card.headerReleased(mapToItem(card.parent, mouse.x, mouse.y));
+            }
+            onCanceled: {
+                windowMoving = false;
+                if (!card.movesWindow) card.headerCanceled();
+            }
             onDoubleClicked: if (card.filling || !card.floatingPane || card.canDock)
                 card.act(card.floatingPane && !card.filling ? "pane.float" : "pane.zoom")
         }
@@ -224,8 +250,8 @@ Item {
         }
         Rectangle {
             id: handle
-            // Not while it fills the area: it can't be moved then.
-            readonly property bool shown: (handleHover.hovered || drag.pressed) && !card.filling
+            // Not while it fills the area or moves the window: the pane can't be moved then.
+            readonly property bool shown: (handleHover.hovered || drag.pressed) && !card.filling && !card.movesWindow
             x: 6
             anchors.verticalCenter: parent.verticalCenter
             width: titleText.x + titleText.width + 9 - x

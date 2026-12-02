@@ -1231,7 +1231,7 @@ impl State {
                 info["title"] = t["title"].clone();
             }
             if let Ok(p) = self.control.call("com.superlogical.terminal.process", args.clone()).await {
-                info["program"] = p["foreground"]["name"].clone();
+                info["program"] = program_name(&p["foreground"]);
                 info["cwd"] = p["foreground"]["cwd"].clone();
             }
             // The directory the shell reported (OSC 7) before we connected;
@@ -1427,7 +1427,7 @@ impl State {
         match name {
             "title_changed" => entry["title"] = data["title"].clone(),
             "process_changed" => {
-                entry["program"] = data["foreground"]["name"].clone();
+                entry["program"] = program_name(&data["foreground"]);
                 entry["cwd"] = data["foreground"]["cwd"].clone();
             }
             "pwd_changed" => entry["pwd"] = data["pwd"].clone(),
@@ -1722,7 +1722,7 @@ impl State {
         let outcome = if Self::runs_action(&name, &args) {
             self.action(&name, args).await.map_err(|e| ("failed", e.to_string()))
         } else {
-            Err(("not_supported", format!("Little Arms has no action {name}")))
+            Err(("not_supported", format!("Rex has no action {name}")))
         };
         let reply = match outcome {
             Ok(()) => json!({"call_id": call_id, "result": null}),
@@ -2394,4 +2394,23 @@ mod tests {
         assert_eq!(zoomed_share(&view, "b2"), Some((0.5, 1.0)));
         assert_eq!(zoomed_share(&view, "b1"), None);
     }
+}
+
+/// The program a pane runs, as Rex for Mac names it. An agent written for a
+/// runtime (pi and Gemini on node, aider on python) runs as the runtime, but
+/// its command line still says what was started: "pi", not "node".
+fn program_name(foreground: &Value) -> Value {
+    const RUNTIMES: &[&str] = &["node", "nodejs", "bun", "deno", "python", "python3", "ruby", "perl", "java"];
+    let name = foreground["name"].as_str().unwrap_or_default();
+    let base = name.trim_start_matches('-');
+    let runtime = RUNTIMES.contains(&base) || base.starts_with("python3.");
+    if runtime {
+        let argv0 = foreground["argv0"].as_str().unwrap_or_default();
+        let first = argv0.split_whitespace().next().unwrap_or_default();
+        let program = first.rsplit('/').next().unwrap_or_default().trim_start_matches('-');
+        if !program.is_empty() && program != base && !RUNTIMES.contains(&program) {
+            return Value::from(program);
+        }
+    }
+    foreground["name"].clone()
 }

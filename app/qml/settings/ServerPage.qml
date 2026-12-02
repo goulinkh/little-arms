@@ -113,7 +113,7 @@ Flickable {
                     mipmap: true
                     sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                     sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
-                    source: Qt.resolvedUrl("../../../packaging/icons/little-arms-mark.svg")
+                    source: Qt.resolvedUrl("../../../packaging/icons/rex.png")
                 }
                 Column {
                     id: serverMeta

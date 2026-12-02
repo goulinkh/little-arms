@@ -100,7 +100,7 @@ Flickable {
                         mipmap: true
                         sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                         sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
-                        source: Qt.resolvedUrl("../../../packaging/icons/little-arms-mark.svg")
+                        source: Qt.resolvedUrl("../../../packaging/icons/rex.png")
                     }
                     Column {
                         id: aboutTexts
@@ -112,7 +112,7 @@ Flickable {
                         spacing: 2
                         Text {
                             width: parent.width
-                            text: "Little Arms " + Qt.application.version
+                            text: "Rex " + Qt.application.version
                             color: Style.t.text
                             font.family: Style.uiFont
                             font.pixelSize: 13
@@ -212,7 +212,7 @@ Flickable {
                 }
                 SettingRow {
                     title: "Stream logging"
-                    desc: "Start Little Arms with LITTLE_ARMS_DEBUG=1 to log terminal streams and key mapping to stderr."
+                    desc: "Start Rex with LITTLE_ARMS_DEBUG=1 to log terminal streams and key mapping to stderr."
                 }
             }
         }

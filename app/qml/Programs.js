@@ -30,6 +30,7 @@ var shells = { "zsh": true, "bash": true, "fish": true, "sh": true, "nu": true, 
 var brands = {
     "claude": { tile: "#d97757", glyph: "#ffffff" },
     "codex": { tile: "#f4f4f4", glyph: "#111111" },
+    "pi": { tile: "#f4f4f4", glyph: "#111111" },
 };
 
 function exists(name) {

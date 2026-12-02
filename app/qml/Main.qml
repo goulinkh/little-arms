@@ -13,7 +13,10 @@ Window {
     minimumWidth: 480
     minimumHeight: 320
     visible: true
-    title: sessionLabel ? sessionLabel + " · Little Arms" : "Little Arms"
+    // Drawing our own controls: ask for no decorations at all, server-side
+    // ones included (KDE would otherwise add a title bar of its own).
+    flags: Style.windowControls ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    title: sessionLabel ? sessionLabel + " · Rex" : "Rex"
     color: Style.t.chrome
     onClosing: close => {
         // Closing via the WM while a `-e` launch failed or never reached Rex
@@ -499,7 +502,7 @@ Window {
             if (name === "session.new" && !args.host) args.host = hostKey;
             run(name, args);
         } else {
-            error = { code: "not_supported", message: "Little Arms has no action " + name };
+            error = { code: "not_supported", message: "Rex has no action " + name };
         }
         const reply = error ? { call_id: r.call_id, error: error } : { call_id: r.call_id, result: null };
         Workspace.callHost(hostKey, "client.reply", JSON.stringify(reply));
@@ -596,7 +599,7 @@ Window {
             const e = { state: st, kind: c.record.kind || "",
                         progress: c.record.progress === undefined ? null : c.record.progress };
             const msg = c.record.msg || c.record.title || "";
-            notifyFor(c.blockId, title || "Little Arms", Activity.stateLabel(e) + (msg ? ": " + msg : ""));
+            notifyFor(c.blockId, title || "Rex", Activity.stateLabel(e) + (msg ? ": " + msg : ""));
         }
     }
 
@@ -629,7 +632,7 @@ Window {
             if (!Prefs.allowsTerminalNotifications) return;
             // Not while you're looking at it.
             if (root.active && panes.hasBlock(blockId)) return;
-            notifyFor(blockId, title || Actions.displayTitle(root.blocks[blockId] || {}) || "Little Arms", body);
+            notifyFor(blockId, title || Actions.displayTitle(root.blocks[blockId] || {}) || "Rex", body);
         }
         function onActivated(sessionId, windowId) {
             if (sessionId && windowId) Nav.focusWindow(sessionId, windowId);
@@ -956,6 +959,15 @@ Window {
         }
     }
 
+    // The gap above the panes moves the window too, as does the header of
+    // each pane along the top (PaneCard.movesWindow).
+    WindowDragArea {
+        z: 0.5
+        x: panes.x
+        width: panes.width
+        height: Math.max(0, panes.y)
+    }
+
     // Thin edge trigger strip when Toolbar behavior is "Show on hover".
     Item {
         visible: root.toolbarHoverMode && !root.modalOpen
@@ -1100,7 +1112,7 @@ Window {
                 mipmap: true
                 sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
-                source: Qt.resolvedUrl("../../packaging/icons/little-arms-mark.svg")
+                source: Qt.resolvedUrl("../../packaging/icons/rex.png")
             }
 
             // Quiet connecting state.
@@ -1142,7 +1154,7 @@ Window {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: emptyState.isMissingServer
-                        ? "Little Arms needs a Rex server to run and persist your terminal sessions. Follow the Rex installation guide to set it up, then retry."
+                        ? "Rex needs a Rex server to run and persist your terminal sessions. Follow the Rex installation guide to set it up, then retry."
                         : (emptyState.errorDetail || "Check that the Rex server is running and try again.")
                     textFormat: Text.PlainText
                     color: Style.t.textSecondary
@@ -1590,4 +1602,6 @@ Window {
 
     // Clipboard access lives on TerminalItem; an invisible one serves the window.
     TerminalItem { id: clipboardProbe; visible: false; width: 0; height: 0 }
+
+    WindowResizeEdges { anchors.fill: parent; z: 50 }
 }

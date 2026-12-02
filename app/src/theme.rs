@@ -32,6 +32,11 @@ pub mod qobject {
 
         #[qinvokable]
         fn reload(self: Pin<&mut Theme>);
+        /// Running under Hyprland, which draws no window decorations and
+        /// manages windows itself: no window controls needed.
+        #[qinvokable]
+        #[cxx_name = "onHyprland"]
+        fn on_hyprland(self: &Theme) -> bool;
         /// Settings > Themes: follow Omarchy's theme, or use the built-in one.
         #[qinvokable]
         #[cxx_name = "setFollowOmarchy"]
@@ -227,6 +232,12 @@ fn reload_from(qt: &cxx_qt::CxxQtThread<qobject::Theme>) {
 }
 
 impl qobject::Theme {
+    pub fn on_hyprland(&self) -> bool {
+        std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
+            || std::env::var("XDG_CURRENT_DESKTOP")
+                .is_ok_and(|d| d.split(':').any(|d| d.eq_ignore_ascii_case("hyprland")))
+    }
+
     /// Settings > Themes. Read right away, as before, so the switch shows
     /// on the next frame; it only happens when the setting changes.
     pub fn set_follow_omarchy(self: Pin<&mut Self>, follow: bool) {

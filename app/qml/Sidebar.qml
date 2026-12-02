@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic as C
 import LittleArms
 import "Actions.js" as Actions
 import "Programs.js" as Programs
@@ -122,17 +123,30 @@ Item {
         id: hh
         property var host: null
         property Item owner: null      // the sidebar; inline components can't see its id
+        // The first host in the list sits at the top; the others get room
+        // and a divider above, so each machine reads as its own section.
+        property bool first: true
+        readonly property real inset: first ? 0 : 14
         width: parent ? parent.width : 0
-        height: 28
+        height: 32 + inset
+        Rectangle {
+            visible: !hh.first
+            x: 12
+            y: 6
+            width: parent.width - 24
+            height: 1
+            color: Style.t.divider
+        }
         readonly property bool online: !!host && (host.local || host.state === "online")
         HoverHandler { id: hhHover }
         Icon {
             id: hhIcon
             anchors.left: parent.left
-            anchors.leftMargin: 18
+            anchors.leftMargin: 17
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: hh.inset / 2
             name: hh.host && hh.host.local ? "laptop" : "server"
-            size: 14
+            size: 15
             color: hh.online ? Style.t.text : Style.t.textTertiary
         }
         Text {
@@ -142,14 +156,15 @@ Item {
             anchors.right: hhButtons.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: hh.inset / 2
             text: Actions.escapeHtml(Remote.hostName(hh.host)) + (hh.host && !hh.online ? "  <font color=\"" + Style.t.textTertiary + "\">"
                   + Actions.escapeHtml(Remote.stateLabel(hh.host)) + "</font>" : "")
             textFormat: Text.StyledText
             elide: Text.ElideRight
             color: hh.online ? Style.t.text : Style.t.textSecondary
             font.family: Style.uiFont
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
+            font.pixelSize: 13
+            font.weight: Font.Bold
             renderType: Text.NativeRendering
         }
         Rectangle {
@@ -175,6 +190,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: hh.inset / 2
             opacity: hhHover.hovered ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Style.ms(100) } }
             IconButton {
@@ -185,6 +201,12 @@ Item {
             }
         }
     }
+    // With hosts listed, sessions and their tabs step in a little under
+    // their host.
+    readonly property bool nested: Remote.hasRemotes
+    readonly property real sessionTextX: nested ? 24 : 20
+    readonly property real tabX: nested ? 15 : 9
+
     function toggleCollapsed(id) {
         const next = collapsed.slice();
         const at = next.indexOf(id);
@@ -192,7 +214,9 @@ Item {
         Prefs.collapsedSessions = JSON.stringify(next);
     }
 
-    // Top: sidebar toggle at the outer edge, the window's buttons inside.
+    // Top: window controls and the sidebar toggle at the outer edge; the
+    // rest (activity, palette, new tab, back/forward) under one "more"
+    // button inside, to leave the row room.
     Item {
         id: top
         anchors.left: parent.left
@@ -200,55 +224,75 @@ Item {
         anchors.top: parent.top
         height: 44
 
+        WindowDragArea { anchors.fill: parent; z: -1 }
+
         Row {
             anchors.verticalCenter: parent.verticalCenter
             x: sidebar.onRight ? parent.width - width - 10 : 10
             spacing: 2
             layoutDirection: sidebar.onRight ? Qt.RightToLeft : Qt.LeftToRight
+            // The window's own buttons lead at the outer edge, pushing the
+            // sidebar's toggle inward.
+            WindowControls {
+                visible: Style.windowControls
+                anchors.verticalCenter: parent.verticalCenter
+                buttonSize: 26
+                spacing: 0
+            }
+            Item { visible: Style.windowControls; width: 6; height: 1 }
             IconButton {
                 id: toggle
                 icon: sidebar.onRight ? "panel-right" : "panel-left"
                 onClicked: Prefs.sidebarVisible = false
             }
-            IconButton {
-                visible: Prefs.showsNavigationButtons
-                icon: "chevron-left"
-                iconSize: 15
-                enabled: sidebar.canNavBack
-                opacity: enabled ? 1 : 0.35
-                onClicked: sidebar.navBackRequested()
-            }
-            IconButton {
-                visible: Prefs.showsNavigationButtons
-                icon: "chevron-right"
-                iconSize: 15
-                enabled: sidebar.canNavForward
-                opacity: enabled ? 1 : 0.35
-                onClicked: sidebar.navForwardRequested()
-            }
         }
-        Row {
+        IconButton {
+            id: moreButton
             anchors.verticalCenter: parent.verticalCenter
             x: sidebar.onRight ? 10 : parent.width - width - 10
-            spacing: 2
-            layoutDirection: sidebar.onRight ? Qt.RightToLeft : Qt.LeftToRight
-            IconButton {
-                icon: "eye"
-                active: sidebar.showingActivity
-                onClicked: { Nav.engaged = true; Prefs.sidebarShowsActivity = !Prefs.sidebarShowsActivity; }
-                // Something is waiting for you.
-                Rectangle {
-                    visible: sidebar.attention.length > 0 && !sidebar.showingActivity
-                    width: 7; height: 7; radius: 3.5
-                    x: parent.width - 9; y: 4
-                    color: Style.t.accent
-                    border.width: 1
-                    border.color: Style.t.chrome
-                }
+            icon: "ellipsis"
+            active: topMenu.opened
+            onClicked: topMenu.opened ? topMenu.close() : sidebar.openTopMenu()
+            // Something is waiting for you (the activity list has it).
+            Rectangle {
+                visible: sidebar.attention.length > 0 && !sidebar.showingActivity
+                width: 7; height: 7; radius: 3.5
+                x: parent.width - 9; y: 4
+                color: Style.t.accent
+                border.width: 1
+                border.color: Style.t.chrome
             }
-            IconButton { icon: "command"; onClicked: sidebar.paletteRequested("", "") }
-            IconButton { icon: "plus"; iconSize: 17; onClicked: Nav.run("client.tab.new") }
         }
+    }
+
+    // A shortcut's keys as set in Settings > Shortcuts, else the default.
+    function shortcutFor(actionName) {
+        let overrides = {};
+        try { overrides = JSON.parse(Prefs.customShortcuts || "{}"); } catch (e) {}
+        if (Object.prototype.hasOwnProperty.call(overrides, actionName)) return overrides[actionName];
+        const a = Actions.list.find(x => x.name === actionName);
+        return a && a.keys ? a.keys : "";
+    }
+    function openTopMenu() {
+        const items = [
+            { title: "New Tab", icon: "plus", shortcut: shortcutFor("client.tab.new"),
+              run: () => Nav.run("client.tab.new") },
+            { title: "Command Palette", icon: "command", shortcut: shortcutFor("client.palette.toggle"),
+              run: () => sidebar.paletteRequested("", "") },
+            { title: sidebar.showingActivity ? "Show Sessions" : "Show Activity", icon: "eye",
+              shortcut: shortcutFor("client.sidebar.activity.toggle"),
+              run: () => { Nav.engaged = true; Prefs.sidebarShowsActivity = !Prefs.sidebarShowsActivity; } }
+        ];
+        if (Prefs.showsNavigationButtons) {
+            items.push({ separator: true });
+            items.push({ title: "Navigate Back", icon: "chevron-left", shortcut: shortcutFor("client.navigate.back"),
+                         enabled: sidebar.canNavBack, run: () => sidebar.navBackRequested() });
+            items.push({ title: "Navigate Forward", icon: "chevron-right", shortcut: shortcutFor("client.navigate.forward"),
+                         enabled: sidebar.canNavForward, run: () => sidebar.navForwardRequested() });
+        }
+        topMenu.items = items;
+        // Open under the button, growing toward the panes.
+        topMenu.openAt(moreButton, sidebar.onRight ? moreButton.width - topMenu.menuWidth : 0, moreButton.height + 4);
     }
 
     // Filter field, shown by the filter button.
@@ -340,12 +384,14 @@ Item {
                     readonly property string sid: modelData.session_id
                     readonly property bool collapsed: sidebar.isCollapsed(sid)
                     readonly property bool firstOfHost: index === 0 || sidebar.sessions[index - 1].host !== modelData.host
+                    readonly property bool current: sid === sidebar.currentSessionId
                     visible: sidebar.hostShown(modelData.host)
                     width: groups.width
                     spacing: 2
 
                     HostHeader {
                         visible: Remote.hasRemotes && group.firstOfHost
+                        first: group.index === 0
                         host: Remote.host(group.modelData.host)
                         owner: sidebar
                     }
@@ -356,15 +402,25 @@ Item {
                         width: parent.width
                         height: 26
                         HoverHandler { id: headerHover }
-                        Text {
+                        Icon {
+                            id: sessionIcon
+                            visible: sidebar.nested
                             anchors.left: parent.left
-                            anchors.leftMargin: 20
+                            anchors.leftMargin: sidebar.sessionTextX
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "gallery-vertical-end"
+                            size: 12
+                            color: group.current ? Style.t.textSecondary : Style.t.textTertiary
+                        }
+                        Text {
+                            anchors.left: sessionIcon.visible ? sessionIcon.right : parent.left
+                            anchors.leftMargin: sessionIcon.visible ? 6 : sidebar.sessionTextX
                             anchors.right: headerButtons.left
                             anchors.verticalCenter: parent.verticalCenter
                             text: group.modelData.label || "untitled"
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
-                            color: Style.t.textSecondary
+                            color: group.current && sidebar.nested ? Style.t.text : Style.t.textSecondary
                             font.family: Style.uiFont
                             font.pixelSize: 12
                             font.weight: Font.DemiBold
@@ -447,8 +503,8 @@ Item {
                             Component.onCompleted: maybeReveal()
                             Connections { target: sidebar; function onRevealSelected() { row.maybeReveal(); } }
                             visible: !sidebar.filter || title.toLowerCase().indexOf(sidebar.filter.toLowerCase()) >= 0
-                            x: 9
-                            width: group.width - 20
+                            x: sidebar.tabX
+                            width: group.width - sidebar.tabX - 11
                             height: visible ? 30 : 0
                             radius: Style.capsule(30)
                             readonly property var status: Activity.tabStatus(modelData, sidebar.blocks)
@@ -557,6 +613,8 @@ Item {
                                                  && sidebar.hostShown(h.key))
                 delegate: HostHeader {
                     required property var modelData
+                    required property int index
+                    first: index === 0 && !sidebar.sessions.some(s => sidebar.hostShown(s.host))
                     host: modelData
                     owner: sidebar
                 }
@@ -595,4 +653,10 @@ Item {
     ContextMenu { id: sessionMenu }
     ContextMenu { id: sidebarMenu }
     ContextMenu { id: hostMenuPopup }
+    ContextMenu {
+        id: topMenu
+        // A press on the "more" button itself is left to the button, which
+        // toggles the menu, so the press doesn't close it only to reopen.
+        closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutsideParent
+    }
 }

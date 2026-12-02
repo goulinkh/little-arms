@@ -286,6 +286,23 @@ qreal contrast(const QColor &a, const QColor &b)
     return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
 }
 
+// Shapes rather than text: their color has to match the cells around them
+// (a Powerline cap the color of the segment beside it, a box border), so
+// neither contrast fixes nor palette snapping touch them, as in Ghostty.
+// Box drawing, block elements, Powerline separators (and their extras),
+// legacy computing symbols.
+bool isGraphicsElement(const QString &text)
+{
+    if (text.isEmpty())
+        return false;
+    const char32_t cp = text.at(0).isHighSurrogate() && text.size() > 1
+        ? QChar::surrogateToUcs4(text.at(0), text.at(1))
+        : char32_t(text.at(0).unicode());
+    return (cp >= 0x2500 && cp <= 0x259F)
+        || (cp >= 0xE0B0 && cp <= 0xE0D7)
+        || (cp >= 0x1FB00 && cp <= 0x1FBFF);
+}
+
 // `fg` if it reads on `bg`, else `fallback` if that does, else black or
 // white, whichever stands out more.
 QColor readableOn(const QColor &fg, const QColor &bg, const QColor &fallback)
@@ -1419,7 +1436,8 @@ QSGNode *TerminalItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
                 }
             }
             const bool isInvisible = styled && cell.text.isEmpty() && fg == cell.bg;
-            if (!isInvisible && m_forceThemePalette && !m_palette.empty() && fg.rgb() != defaultFg.rgb()) {
+            const bool keepColor = isInvisible || isGraphicsElement(cell.text);
+            if (!keepColor && m_forceThemePalette && !m_palette.empty() && fg.rgb() != defaultFg.rgb()) {
                 // Snap arbitrary RGB/256 text colors to the nearest theme ANSI color.
                 int bestDist = INT_MAX;
                 QColor best = fg;
@@ -1438,7 +1456,7 @@ QSGNode *TerminalItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
                 best.setAlphaF(fg.alphaF());
                 fg = best;
             }
-            if (!isInvisible && (m_improveTextContrast || m_forceThemePalette)) {
+            if (!keepColor && (m_improveTextContrast || m_forceThemePalette)) {
                 const QColor effBg = cell.hasBg ? cell.bg : defaultBg;
                 QColor opaqueFg = fg;
                 opaqueFg.setAlphaF(1.0);

@@ -779,7 +779,7 @@ impl HostTask {
         let link = Link::parse(&url);
         let scheme = super::forward::scheme_of(&url).unwrap_or_default();
         if scheme.is_empty() {
-            reply(String::new(), url, false, "Little Arms doesn't open links without a scheme".into());
+            reply(String::new(), url, false, "Rex doesn't open links without a scheme".into());
             return;
         }
         // A remote host's file is on that computer, not this one.
