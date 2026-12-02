@@ -153,10 +153,20 @@ Item {
     // A tiled pane along the top of the window: its header is the window's
     // title bar, so dragging it moves the window rather than the pane.
     readonly property bool movesWindow: Style.windowControls && !floatingPane && (outerEdges & 2) !== 0
-    readonly property real tlRadius: !floatingPane || ((outerEdges & 3) === 3) ? Style.radius : 0
-    readonly property real trRadius: !floatingPane || ((outerEdges & 6) === 6) ? Style.radius : 0
-    readonly property real blRadius: !floatingPane || ((outerEdges & 9) === 9) ? Style.radius : 0
-    readonly property real brRadius: !floatingPane || ((outerEdges & 12) === 12) ? Style.radius : 0
+    // Edges of the pane area that face the window's own edges, a gap away,
+    // and the radius for a tiled pane's corner that sits in a window corner:
+    // concentric with the window's rounded corner.
+    property int windowEdges: 0
+    property real windowCornerRadius: Style.radius
+    function cornerRadius(edges) {
+        if (floatingPane)
+            return (outerEdges & edges) === edges ? Style.radius : 0;
+        return (outerEdges & windowEdges & edges) === edges ? windowCornerRadius : Style.radius;
+    }
+    readonly property real tlRadius: cornerRadius(3)
+    readonly property real trRadius: cornerRadius(6)
+    readonly property real blRadius: cornerRadius(9)
+    readonly property real brRadius: cornerRadius(12)
 
     Rectangle {
         id: body
@@ -192,6 +202,8 @@ Item {
             anchors.fill: parent
             anchors.margins: 1
             radius: Style.radius
+            topLeftRadius: card.tlRadius
+            topRightRadius: card.trRadius
             color: body.color
         }
 

@@ -1012,6 +1012,13 @@ Window {
         y: root.barTakesSpace && !root.barAtBottom ? topBar.height : Style.gap
         width: root.width - sideInset - Style.gap
         height: root.height - (root.barTakesSpace ? topBar.height : Style.gap) - Style.gap
+        // Pane corners in the window's rounded corners share their center:
+        // the window's radius less the gap between them.
+        windowEdges: (root.sidebarTakesSpace && root.layoutMode === "left" ? 0 : 1)
+                   | (root.barTakesSpace && !root.barAtBottom ? 0 : 2)
+                   | (root.sidebarTakesSpace && root.layoutMode === "right" ? 0 : 4)
+                   | (root.barTakesSpace && root.barAtBottom ? 0 : 8)
+        windowCornerRadius: root.roundedCorners ? Math.max(0, Style.windowRadius - Style.gap) : Style.radius
         view: root.view
         blocks: root.blocks
         fontSize: root.fontSize

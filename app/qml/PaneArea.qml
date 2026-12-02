@@ -31,6 +31,11 @@ Item {
     signal paneDragEnded()
 
     readonly property real gap: Style.gap
+    // Set by the window: which of this area's edges face its own edges
+    // (1 left, 2 top, 4 right, 8 bottom) and the radius for pane corners
+    // that sit in its corners.
+    property int windowEdges: 0
+    property real windowCornerRadius: Style.radius
     readonly property var activeWindow: {
         if (!view || !view.windows) return null;
         for (let i = 0; i < view.windows.length; i++)
@@ -936,6 +941,8 @@ Item {
             focused: blockId === area.focusedBlockId
             floatingPane: floating || (zoomed && area.zoomedFloating)
             zoomed: blockId === area.zoomedBlockId
+            windowEdges: area.windowEdges
+            windowCornerRadius: area.windowCornerRadius
             // Back to the pane once its menu closes, unless something else
             // took the keyboard meanwhile (the sidebar filter, say).
             onMenuOpenChanged: if (!menuOpen) Qt.callLater(() => {
