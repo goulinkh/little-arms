@@ -822,6 +822,22 @@ fn window_of(view: &Value, window_id: &str) -> Option<Value> {
     view["windows"].as_array()?.iter().find(|w| w["window_id"] == window_id).cloned()
 }
 
+/// How many tabs a session view has.
+fn window_count(view: &Value) -> usize {
+    view["windows"].as_array().map_or(0, Vec::len)
+}
+
+/// How many panes a session view has, tiled and floating, across its tabs.
+fn block_count(view: &Value) -> usize {
+    view["windows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|w| w["layers"].as_array().into_iter().flatten())
+        .map(|l| l["blocks"].as_array().map_or(0, Vec::len))
+        .sum()
+}
+
 /// A terminal block's working directory from its info: the shell's OSC 7
 /// directory (a path, or a file:// URL naming one), else the foreground
 /// program's.
@@ -1076,7 +1092,7 @@ impl State {
         let old = self.views.get(session).and_then(|v| v["revision"].as_u64());
         let updated = old.is_none_or(|old| view["revision"].as_u64().unwrap_or(0) >= old);
         if updated {
-            self.views.insert(session.to_string(), view);
+            self.replace_view(session, view);
         }
         self.attached.insert(session.to_string());
         self.prune();
@@ -1197,7 +1213,7 @@ impl State {
         if let Ok(view) = self.control.call("session.view", json!({"session_id": session})).await {
             let old = self.views.get(session).and_then(|v| v["revision"].as_u64());
             if old.is_none_or(|old| view["revision"].as_u64().unwrap_or(0) >= old) {
-                self.views.insert(session.to_string(), view);
+                self.replace_view(session, view);
             }
         }
         self.note_owners(session);
@@ -1207,6 +1223,20 @@ impl State {
         } else {
             self.lookup_titles(session).await;
             self.publish_sessions();
+        }
+    }
+
+    /// Store a session's newer view. A session whose last tab just went
+    /// (its last shell exited, or its last pane moved to another session)
+    /// is destroyed rather than left in the sidebar empty. Only a session
+    /// seen with tabs counts: one that never had any is left alone.
+    fn replace_view(&mut self, session: &str, view: Value) {
+        let had_tabs = self.views.get(session).is_some_and(|v| window_count(v) > 0);
+        let emptied = had_tabs && window_count(&view) == 0;
+        self.views.insert(session.to_string(), view);
+        if emptied {
+            // Another client may get there first; its not_found is harmless.
+            self.control.send("session.destroy", json!({"session_id": session}));
         }
     }
 
@@ -1914,6 +1944,13 @@ impl State {
                     }
                 }
             }
+            // The session's only pane: close the session with it, so it doesn't
+            // linger empty, and Undo Close brings back the session and its pane.
+            "pane.close" | "client.close"
+                if focused.is_some() && self.views.get(&s).is_some_and(|v| block_count(v) == 1) =>
+            {
+                send("session.destroy", json!({"session_id": s, "undoable": true}));
+            }
             "pane.close" | "client.close" => {
                 if let Some(block) = focused {
                     // Closing the tab's last tiled pane would leave its
@@ -2105,6 +2142,10 @@ impl State {
                     Some(w) => send("session.focus_window", json!({"session_id": s, "window_id": w["window_id"]})),
                     None => missing = Some(format!("there's no tab {index}")),
                 }
+            }
+            // The session's only tab: close the session, as for its only pane.
+            "client.tab.close" if active_window.is_some() && self.views.get(&s).is_some_and(|v| window_count(v) == 1) => {
+                send("session.destroy", json!({"session_id": s, "undoable": true}));
             }
             "client.tab.close" => {
                 if let Some(ref w) = active_window {
@@ -2317,6 +2358,22 @@ mod tests {
         assert_eq!(working_dir(&json!({"title": ""})), None);
         assert_eq!(percent_decode("a%2"), "a%2");
         assert_eq!(percent_decode("%zz%41"), "%zzA");
+    }
+
+    #[test]
+    fn counts_a_sessions_tabs_and_panes() {
+        let view = json!({"windows": [
+            {"window_id": "w1", "layers": [
+                {"kind": "tiled", "blocks": [{"block_id": "a"}, {"block_id": "b"}]},
+                {"kind": "floating", "blocks": [{"block_id": "c"}]},
+            ]},
+            {"window_id": "w2", "layers": [{"kind": "tiled", "blocks": [{"block_id": "d"}]}]},
+        ]});
+        assert_eq!(window_count(&view), 2);
+        assert_eq!(block_count(&view), 4);
+        // A session with no tabs: Rex sends an empty list, or none at all.
+        assert_eq!(window_count(&json!({"windows": []})), 0);
+        assert_eq!(block_count(&json!({"revision": 3})), 0);
     }
 
     #[test]
