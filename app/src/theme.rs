@@ -889,6 +889,54 @@ fn hypr_option(name: &str) -> Option<Value> {
     serde_json::from_slice(&out.stdout).ok()
 }
 
+fn on_gnome() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP")
+        .is_ok_and(|d| d.split(':').any(|d| d.eq_ignore_ascii_case("gnome")))
+}
+
+/// GNOME's interface font family (org.gnome.desktop.interface font-name),
+/// or None off GNOME or when gsettings can't tell us.
+fn gnome_ui_font() -> Option<String> {
+    if !on_gnome() {
+        return None;
+    }
+    let out = Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "font-name"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    pango_font_family(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The first family in a Pango font description as printed by gsettings,
+/// e.g. "'SF Pro Text Bold Italic 11'" -> "SF Pro Text". Pango puts style,
+/// weight, stretch and size words after the family list.
+fn pango_font_family(desc: &str) -> Option<String> {
+    const STYLE_WORDS: &[&str] = &[
+        "normal", "regular", "book", "roman", "italic", "oblique", "small-caps",
+        "thin", "hairline", "ultra-light", "ultralight", "extra-light", "extralight",
+        "light", "semi-light", "semilight", "demi-light", "demilight", "medium",
+        "semi-bold", "semibold", "demi-bold", "demibold", "bold", "ultra-bold",
+        "ultrabold", "extra-bold", "extrabold", "heavy", "black", "ultra-heavy",
+        "ultraheavy", "ultra-black", "ultrablack",
+        "ultra-condensed", "extra-condensed", "condensed", "semi-condensed",
+        "semi-expanded", "expanded", "extra-expanded", "ultra-expanded",
+    ];
+    let desc = desc.trim().trim_matches(|c| c == '\'' || c == '"').trim();
+    let mut words: Vec<&str> = desc.split_whitespace().collect();
+    if words.last().is_some_and(|w| w.trim_end_matches("px").parse::<f64>().is_ok()) {
+        words.pop();
+    }
+    while words.len() > 1 && words.last().is_some_and(|w| STYLE_WORDS.iter().any(|s| s.eq_ignore_ascii_case(w))) {
+        words.pop();
+    }
+    let family = words.join(" ");
+    let first = family.split(',').next().unwrap_or("").trim();
+    (!first.is_empty()).then(|| first.to_string())
+}
+
 fn first_hex(text: &str) -> Option<String> {
     // Hyprland gradients look like "rgba(7aa2f7ee) rgba(...) 45deg"; plain colors "#7aa2f7".
     if let Some(i) = text.find('#') {
@@ -1180,6 +1228,11 @@ fn read_tokens() -> Value {
     // following XDG_CONFIG_HOME and working outside Omarchy too.
     if let Some(px) = xdg_config_home().and_then(|dir| ghostty_font_size_px(&dir)) {
         obj.insert("monoSize".into(), px.into());
+    }
+
+    // On GNOME, use the interface font picked in Settings/Tweaks.
+    if let Some(family) = gnome_ui_font() {
+        obj.insert("uiFont".into(), family.into());
     }
 
     // Hyprland, Omarchy or not.
@@ -1599,6 +1652,19 @@ mod tests {
         assert_eq!(t["textSecondary"], mix("#e7edf3", "#0e1116", 0.42));
         assert_eq!(t["textTertiary"], mix("#e7edf3", "#0e1116", 0.6));
         assert_eq!(t["onAccent"], "#ffffff");
+    }
+
+    #[test]
+    fn reads_family_from_pango_font_descriptions() {
+        assert_eq!(pango_font_family("'SF Pro Text 11'\n").as_deref(), Some("SF Pro Text"));
+        assert_eq!(pango_font_family("'Ubuntu Sans Bold Italic 11'").as_deref(), Some("Ubuntu Sans"));
+        assert_eq!(pango_font_family("'Cantarell, Sans Semi-Bold 10.5'").as_deref(), Some("Cantarell"));
+        assert_eq!(pango_font_family("'Inter 14px'").as_deref(), Some("Inter"));
+        assert_eq!(pango_font_family("Adwaita Sans").as_deref(), Some("Adwaita Sans"));
+        // A family that is only a style word stays put.
+        assert_eq!(pango_font_family("'Black 12'").as_deref(), Some("Black"));
+        assert_eq!(pango_font_family("''"), None);
+        assert_eq!(pango_font_family("'12'"), None);
     }
 
     #[test]

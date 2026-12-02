@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import QtQuick.Effects
 import LittleArms
 import "Actions.js" as Actions
 import "SettingsSchema.js" as Schema
@@ -17,7 +18,14 @@ Window {
     // ones included (KDE would otherwise add a title bar of its own).
     flags: Style.windowControls ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
     title: sessionLabel ? sessionLabel + " · Rex" : "Rex"
-    color: Style.t.chrome
+    // Our own frame gets GNOME's rounded corners while the window floats:
+    // the window turns transparent and windowFrame clips everything to a
+    // rounded rectangle. Maximized and fullscreen windows stay square, and
+    // so does software rendering, which can't run the mask effect.
+    readonly property bool roundedCorners: Style.windowControls && root.visibility === Window.Windowed
+                                           && (windowFrame.graphicsApi === GraphicsInfo.OpenGL
+                                               || windowFrame.graphicsApi === GraphicsInfo.Vulkan)
+    color: roundedCorners ? "transparent" : Style.t.chrome
     onClosing: close => {
         // Closing via the WM while a `-e` launch failed or never reached Rex
         // exits 1, matching Close / Escape / Enter. Rejecting the default close
@@ -1604,4 +1612,62 @@ Window {
     TerminalItem { id: clipboardProbe; visible: false; width: 0; height: 0 }
 
     WindowResizeEdges { anchors.fill: parent; z: 50 }
+
+    // Holds everything else in the window so its layer can round the
+    // corners (a layer on the window's contentItem itself renders nothing).
+    // The other top-level items move in once created; they keep their
+    // geometry and stacking order, since windowFrame fills the window.
+    Item {
+        id: windowFrame
+        anchors.fill: parent
+        // GraphicsInfo only attaches to items: on the Window it reads undefined.
+        readonly property int graphicsApi: GraphicsInfo.api
+        // The layer's effect item lands in contentItem, so it must only
+        // exist after the move below, or the effect would mask itself.
+        property bool framed: false
+        layer.enabled: framed && root.roundedCorners
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: windowMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1.0
+        }
+        Rectangle {
+            anchors.fill: parent
+            z: -1
+            visible: root.roundedCorners
+            color: Style.t.chrome
+        }
+        Component.onCompleted: {
+            for (const child of Array.from(root.contentItem.children)) {
+                if (child !== windowFrame && child !== windowMask && child !== windowOutline)
+                    child.parent = windowFrame;
+            }
+            framed = true;
+        }
+    }
+    Item {
+        id: windowMask
+        anchors.fill: parent
+        visible: false
+        layer.enabled: root.roundedCorners
+        Rectangle {
+            anchors.fill: parent
+            radius: Style.windowRadius
+            antialiasing: true
+        }
+    }
+    // libadwaita's faint inner outline, which keeps the edge readable
+    // against a background of the same color.
+    Rectangle {
+        id: windowOutline
+        anchors.fill: parent
+        z: 1000
+        visible: root.roundedCorners
+        color: "transparent"
+        radius: Style.windowRadius
+        antialiasing: true
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.07)
+    }
 }

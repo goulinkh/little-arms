@@ -19,6 +19,8 @@ QtObject {
     // but Hyprland (which manages windows itself), unless set otherwise.
     readonly property bool windowControls: Prefs.windowControls === "show"
                                            || (Prefs.windowControls !== "hide" && !Theme.onHyprland())
+    // libadwaita's window corner radius, for our own frame on GNOME.
+    readonly property real windowRadius: 15
     readonly property real motionScale: Prefs.animationStyle === "natural" ? 1.5 : 1
 
     readonly property color activeBorderColor: {

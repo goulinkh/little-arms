@@ -3,6 +3,7 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QObject>
+#include <QQuickWindow>
 #include <QString>
 #include <QSurfaceFormat>
 
@@ -36,7 +37,10 @@ std::unique_ptr<QGuiApplication> la_new_gui_application(const QVector<QByteArray
     fmt.setRedBufferSize(8);
     fmt.setGreenBufferSize(8);
     fmt.setBlueBufferSize(8);
+    // An alpha channel, so a frameless window can round its corners.
+    fmt.setAlphaBufferSize(8);
     QSurfaceFormat::setDefaultFormat(fmt);
+    QQuickWindow::setDefaultAlphaBuffer(true);
 
     auto *holder = new ArgvHolder(args);
     auto app = std::make_unique<QGuiApplication>(holder->argc, holder->ptrs.data());
