@@ -58,7 +58,7 @@ Item {
             required property int index
             readonly property string name: root.list[index]
             readonly property var brand: Programs.brands[name] || null
-            // Neutral tiles come from the theme so Omarchy colors carry through.
+            // Neutral tiles come from the theme so its colors carry through.
             readonly property color base: Qt.tint(Style.t.card, Qt.alpha(Style.t.text, 0.16))
 
             z: -index

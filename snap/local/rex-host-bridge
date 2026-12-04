@@ -8,6 +8,11 @@
 # the connection come from your own user, as it would from the rex command. If
 # the server is socket-activated (rex.socket), connecting starts it.
 #
+# snapd deletes that runtime directory, socket included, when the snap is
+# removed (a refresh keeps it), and systemd isn't told. So a path unit watches
+# the directory and recreates the socket whenever it goes missing, and a
+# reinstalled snap finds the bridge still working.
+#
 # Run it on the host, in a normal terminal, not inside the snap:
 #   sh /snap/rex-community/current/bin/rex-host-bridge
 # Undo it with:
@@ -23,8 +28,8 @@ if [ -n "${SNAP:-}" ]; then
 fi
 
 if [ "${1:-}" = "--remove" ]; then
-    systemctl --user disable --now "$unit.socket" "$unit.service" 2>/dev/null || true
-    rm -f "$dir/$unit.socket" "$dir/$unit.service"
+    systemctl --user disable --now "$unit-heal.path" "$unit.socket" "$unit.service" 2>/dev/null || true
+    rm -f "$dir/$unit.socket" "$dir/$unit.service" "$dir/$unit-heal.path" "$dir/$unit-heal.service"
     systemctl --user daemon-reload
     echo "Removed the Rex Community bridge."
     exit 0
@@ -65,6 +70,52 @@ After=$unit.socket
 ExecStart=$proxyd --exit-idle-time=5min %t/rex/server.sock
 EOF
 
+cat >"$dir/$unit-heal.path" <<EOF
+[Unit]
+Description=Recreate the Rex Community snap's socket when snapd deletes it
+
+[Path]
+PathChanged=%t/snap.rex-community
+Unit=$unit-heal.service
+
+[Install]
+WantedBy=default.target
+EOF
+cat >"$dir/$unit-heal.service" <<EOF
+[Unit]
+Description=Recreate the Rex Community snap's socket if it's missing
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'test -S %t/snap.rex-community/rex/server.sock || systemctl --user restart $unit.socket'
+EOF
+
 systemctl --user daemon-reload
-systemctl --user enable --now "$unit.socket"
-echo "Done. Retry in Rex Community."
+systemctl --user enable "$unit.socket" "$unit-heal.path"
+# Restart rather than start, in case the socket's file was deleted while
+# systemd still counted it as listening (bridges set up before the path unit).
+systemctl --user stop "$unit.service" 2>/dev/null || true
+systemctl --user restart "$unit.socket"
+systemctl --user restart "$unit-heal.path"
+
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+if [ ! -S "$runtime/snap.rex-community/rex/server.sock" ]; then
+    echo "The bridge's socket didn't appear. See: systemctl --user status $unit.socket" >&2
+    exit 1
+fi
+
+# Check the whole path: snap socket, forwarder, Rex server.
+install_hint="Install Rex with Superlogical's script, then keep a server running:
+  curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh
+  rex server install"
+if ! command -v rex >/dev/null 2>&1; then
+    echo "The bridge is set up, but Rex isn't installed on this machine." >&2
+    echo "$install_hint" >&2
+    exit 1
+fi
+if ! rex -S "unix://$runtime/snap.rex-community/rex/server.sock" server status >/dev/null 2>&1; then
+    echo "The bridge is set up, but no Rex server answers at $runtime/rex/server.sock." >&2
+    echo "Keep one running with: rex server install" >&2
+    exit 1
+fi
+echo "Done: the snap can reach your Rex server. Retry in Rex Community."

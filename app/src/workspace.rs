@@ -2390,7 +2390,7 @@ mod tests {
 
     #[test]
     fn builds_default_tailscale_hostnames() {
-        assert_eq!(default_tailscale_hostname("omarchy"), "omarchy-rex");
+        assert_eq!(default_tailscale_hostname("devbox"), "devbox-rex");
         assert_eq!(default_tailscale_hostname("Ryan's MacBook Pro"), "ryans-macbook-pro-rex");
         assert_eq!(default_tailscale_hostname("box.local"), "box-local-rex");
         assert_eq!(default_tailscale_hostname("my-box-rex"), "my-box-rex");

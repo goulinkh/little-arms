@@ -260,6 +260,27 @@ function escapeHtml(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// Shell commands as rich text, colored like a terminal would: comments,
+// command names (the first word, and the one after |, && or ;), flags,
+// URLs and paths, and operators. `colors` has comment, command, flag,
+// string and operator. Spaces and line breaks are kept as written.
+function highlightShell(text, colors) {
+    function span(color, s) { return '<span style="color:' + color + '">' + escapeHtml(s) + "</span>"; }
+    var lines = String(text).split("\n").map(function (line) {
+        if (/^\s*#/.test(line)) return span(colors.comment, line);
+        var expectCommand = true;
+        return line.split(/(\s+)/).map(function (word) {
+            if (word === "" || /^\s+$/.test(word)) return word;
+            if (/^(\||&&|;|>|>>|<)$/.test(word)) { expectCommand = true; return span(colors.operator, word); }
+            if (expectCommand) { expectCommand = false; return span(colors.command, word); }
+            if (/^-/.test(word)) return span(colors.flag, word);
+            if (/:\/\/|^[\/~.]/.test(word)) return span(colors.string, word);
+            return escapeHtml(word);
+        }).join("");
+    });
+    return '<div style="white-space:pre-wrap">' + lines.join("<br>") + "</div>";
+}
+
 // Highlight matched characters in a blue-ish tint, the way Rex marks them.
 function highlight(text, indices, color) {
     var out = "";
@@ -273,8 +294,8 @@ function highlight(text, indices, color) {
     return out;
 }
 
-// The keys after the leader and what they run, mirroring Omarchy's tmux
-// config (~/.config/tmux/tmux.conf). A key is one character as typed: "K" is
+// The keys after the leader and what they run, laid out like a typical tmux
+// config. A key is one character as typed: "K" is
 // Shift+K. A row with no key waits to be given one in Settings > Shortcuts,
 // `hint: false` keeps one out of the hint, and `fixed` rows can't be changed.
 var leaderList = [

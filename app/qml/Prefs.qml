@@ -41,7 +41,6 @@ Settings {
     property string floatingTaskbarCorner: "bottom-right" // top-left, top-right, bottom-left, bottom-right
 
     // Themes.
-    property string themeSource: "omarchy"            // omarchy, rex
     property string lightThemeId: "merino-light"
     property string darkThemeId: "merino-dark"
     property bool lightUseExtendedPalette: true
@@ -49,7 +48,7 @@ Settings {
 
     // Terminal.
     property int fontDelta: 0
-    property string terminalFontFamily: ""            // empty = Omarchy / system monospace
+    property string terminalFontFamily: ""            // empty = system monospace
     property string terminalFontStyle: ""             // Regular, Light, Medium, etc.
     property int terminalFontWeight: 400              // 100..900
     property int terminalLineHeightPercent: 0         // -20..50

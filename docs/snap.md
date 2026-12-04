@@ -34,12 +34,26 @@ sh /snap/rex-community/current/bin/rex-host-bridge           # set up
 sh /snap/rex-community/current/bin/rex-host-bridge --remove  # undo
 ```
 
-It installs and enables two systemd user units, `rex-community-bridge.socket`
+It installs systemd user units, chiefly `rex-community-bridge.socket`
 and `.service`. The socket listens at
 `%t/snap.rex-community/rex/server.sock`, and `systemd-socket-proxyd` forwards
 each connection to `%t/rex/server.sock`. The proxy runs as the user, so the
 server's peer-credential check accepts it. A socket-activated server
 (`rex.socket`) starts when the first connection comes in.
+
+snapd deletes `/run/user/$UID/snap.rex-community` when the snap is removed
+(only on a full removal; refreshes keep it), and systemd isn't told, so the
+socket unit stays "listening" on a file that's gone. Reinstalling the snap
+then showed the setup screen again, and re-running the script did nothing,
+because `enable --now` skips a unit that's already active. Two more units
+handle this: `rex-community-bridge-heal.path` watches the directory, and
+`rex-community-bridge-heal.service` restarts the socket when its file is
+missing. The script also restarts the socket itself every time it runs.
+
+The script finishes by connecting through the bridge with
+`rex -S unix://… server status`. If Rex isn't installed or no server is
+running, it says so and prints the install commands, instead of reporting
+success. The bridge stays installed and starts working once the server runs.
 
 When the snap can't find the socket, the client shows a "Connect the snap to
 your Rex server" screen with the command and a Copy button, instead of the
@@ -55,7 +69,7 @@ usual "Rex server isn't installed" screen.
 | Starting or stopping the local server | Not possible; use `rex server start` / `stop` on the host. The client says so. |
 | Port forwarding when clicking a remote URL (`rex forward`) | Not possible; the client says so. |
 | Agent integrations (`rex skill`) | Not possible; the client says so. |
-| Omarchy theme and font sync, Hyprland corners, Ghostty font size, GNOME font | Not available: they read dotfiles or run host commands. Built-in themes, imported themes and the font settings still work. |
+| Hyprland corners, Ghostty font size, GNOME font | Not available: they read dotfiles or run host commands. Built-in themes, imported themes and the font settings still work. |
 | Notifications, opening links, clipboard | Work through the `desktop` interface and portals. |
 | Settings and custom themes | Kept in `~/snap/rex-community/current/.config/rex-community/`, separate from a non-snap install. |
 

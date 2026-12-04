@@ -3,9 +3,9 @@ pkgver=0.1.2
 pkgrel=1
 pkgdesc='Unofficial Linux client for Rex, until Superlogical ships an official one'
 arch=('x86_64' 'aarch64')
-url='https://github.com/goulinkh/little-arms'
+url='https://github.com/goulinkh/rex-community'
 # GitHub names the extracted folder after the repository, not the package.
-_srcdir=little-arms
+_srcdir=rex-community
 license=('MIT')
 options=('!debug' '!lto')
 depends=('qt6-base>=6.9' 'qt6-declarative>=6.9' 'qt6-wayland' 'qt6-svg' 'fontconfig'

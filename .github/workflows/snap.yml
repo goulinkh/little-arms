@@ -1,13 +1,30 @@
 name: Snap
 
+# Builds the snap natively on amd64 and arm64 runners (GitHub has no hosted
+# runners for Ubuntu's other architectures) and publishes it to the Snap
+# Store: pushes to main go to edge, v* tags to candidate, and a manual run to
+# the channel picked. Publishing needs the SNAPCRAFT_STORE_CREDENTIALS secret,
+# from `snapcraft export-login`; GitHub masks it in logs, and builds without it
+# (forks, pull requests) skip publishing.
 on:
   push:
     branches: [main]
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Snap Store channel to release to
+        type: choice
+        options: [none, edge, beta, candidate, stable]
+        default: edge
 
 permissions:
   contents: read
+
+concurrency:
+  group: snap-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   snap:
@@ -37,23 +54,41 @@ jobs:
           name: rex-community-snap-${{ matrix.arch }}
           path: ${{ steps.build.outputs.snap }}
 
+      - name: Pick the release channel
+        id: channel
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          INPUT: ${{ inputs.channel }}
+        run: |
+          case "$EVENT:$REF" in
+            workflow_dispatch:*) channel=$INPUT ;;
+            push:refs/tags/v*) channel=candidate ;;
+            push:refs/heads/main) channel=edge ;;
+            *) channel=none ;;
+          esac
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "Release channel: $channel"
+
       - name: Check Snap Store credentials
         id: store-auth
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.channel.outputs.channel != 'none'
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         run: |
+          # Only whether it's set; the value is never printed.
           if [ -n "$SNAPCRAFT_STORE_CREDENTIALS" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::SNAPCRAFT_STORE_CREDENTIALS isn't set; skipping publishing."
           fi
 
-      - name: Publish tagged release to Snap Store
-        if: startsWith(github.ref, 'refs/tags/v') && steps.store-auth.outputs.configured == 'true'
+      - name: Publish to the Snap Store
+        if: steps.channel.outputs.channel != 'none' && steps.store-auth.outputs.configured == 'true'
         uses: snapcore/action-publish@v1
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         with:
           snap: ${{ steps.build.outputs.snap }}
-          release: candidate
+          release: ${{ steps.channel.outputs.channel }}

@@ -1,6 +1,7 @@
-//! Design tokens from Omarchy: the same sources Omarchy's own shell reads
-//! (`colors.toml`, `shell.toml`, and Hyprland's rounding/gaps/animations),
-//! refreshed live on theme switches and Hyprland config reloads.
+//! Design tokens: the chosen built-in or custom theme, plus what the desktop
+//! sets (GNOME's interface font, Ghostty's font size, and Hyprland's
+//! rounding, borders and animations), refreshed live on Hyprland config
+//! reloads.
 
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -37,10 +38,6 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "onHyprland"]
         fn on_hyprland(self: &Theme) -> bool;
-        /// Settings > Themes: follow Omarchy's theme, or use the built-in one.
-        #[qinvokable]
-        #[cxx_name = "setFollowOmarchy"]
-        fn set_follow_omarchy(self: Pin<&mut Theme>, follow: bool);
         /// Apply all theme & appearance settings at once (JSON object).
         #[qinvokable]
         #[cxx_name = "setThemeConfig"]
@@ -88,7 +85,8 @@ struct PaletteTheme {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ThemeConfig {
-    follow_omarchy: bool,
+    /// The desktop's light or dark preference, which "auto" follows.
+    system_light: bool,
     color_scheme: String,
     light_theme_id: String,
     dark_theme_id: String,
@@ -100,7 +98,7 @@ struct ThemeConfig {
 impl Default for ThemeConfig {
     fn default() -> Self {
         Self {
-            follow_omarchy: true,
+            system_light: false,
             color_scheme: "auto".into(),
             light_theme_id: "merino-light".into(),
             dark_theme_id: "merino-dark".into(),
@@ -169,34 +167,6 @@ impl cxx_qt::Initialize for qobject::Theme {
         self.as_mut().reload_now();
         let qt = self.qt_thread();
 
-        // Theme switches replace ~/.local/state/omarchy/current/theme and
-        // rewrite theme.name next to it.
-        let watch_qt = qt.clone();
-        std::thread::spawn(move || {
-            use notify::{RecursiveMode, Watcher};
-            let Some(dir) = omarchy_current() else { return };
-            let (tx, rx) = std::sync::mpsc::channel();
-            let Ok(mut watcher) = notify::recommended_watcher(tx) else { return };
-            if watcher.watch(&dir, RecursiveMode::NonRecursive).is_err() {
-                return;
-            }
-            while let Ok(event) = rx.recv() {
-                // Changes only: reading theme.name on reload opens it, and an
-                // open counting as a change would reload forever.
-                let relevant = event.map(|e| {
-                    !matches!(e.kind, notify::EventKind::Access(_))
-                        && e.paths.iter().any(|p| {
-                            p.file_name().is_some_and(|n| n == "theme.name" || n == "theme.generation" || n == "theme")
-                        })
-                });
-                if relevant.unwrap_or(false) {
-                    std::thread::sleep(std::time::Duration::from_millis(150));
-                    while rx.try_recv().is_ok() {}
-                    reload_from(&watch_qt);
-                }
-            }
-        });
-
         // Hyprland config reloads change rounding, gaps and animations.
         std::thread::spawn(move || {
             let (Ok(runtime), Ok(sig)) =
@@ -220,7 +190,7 @@ impl cxx_qt::Initialize for qobject::Theme {
 static READS: AtomicU64 = AtomicU64::new(0);
 
 /// Read the tokens on this thread (not the Qt one: it reads files and runs
-/// omarchy-font-current and hyprctl) and hand them to the Qt thread.
+/// gsettings and hyprctl) and hand them to the Qt thread.
 fn reload_from(qt: &cxx_qt::CxxQtThread<qobject::Theme>) {
     let read = READS.fetch_add(1, Ordering::SeqCst) + 1;
     let text = read_tokens().to_string();
@@ -238,26 +208,12 @@ impl qobject::Theme {
                 .is_ok_and(|d| d.split(':').any(|d| d.eq_ignore_ascii_case("hyprland")))
     }
 
-    /// Settings > Themes. Read right away, as before, so the switch shows
-    /// on the next frame; it only happens when the setting changes.
-    pub fn set_follow_omarchy(self: Pin<&mut Self>, follow: bool) {
-        let changed = {
-            let mut cfg = theme_config().lock().unwrap();
-            let prev = cfg.follow_omarchy;
-            cfg.follow_omarchy = follow;
-            prev != follow
-        };
-        if changed {
-            self.reload_now();
-        }
-    }
-
     pub fn set_theme_config(self: Pin<&mut Self>, config_json: &QString) {
         let Ok(v) = serde_json::from_str::<Value>(&config_json.to_string()) else {
             return;
         };
         let next = ThemeConfig {
-            follow_omarchy: v["source"].as_str().unwrap_or("omarchy") == "omarchy",
+            system_light: v["systemMode"].as_str() == Some("light"),
             color_scheme: match v["colorScheme"].as_str().unwrap_or("auto") {
                 "light" => "light".into(),
                 "dark" => "dark".into(),
@@ -870,17 +826,6 @@ fn ghostty_font_size_px(config_dir: &std::path::Path) -> Option<i64> {
     points.map(|p| (p * 4.0 / 3.0).round().clamp(7.0, 200.0) as i64)
 }
 
-fn omarchy_current() -> Option<PathBuf> {
-    // For tests: point at a copy of Omarchy's state instead of the real one.
-    if let Some(dir) = std::env::var_os("REX_COMMUNITY_OMARCHY_CURRENT") {
-        let dir = PathBuf::from(dir);
-        return dir.is_dir().then_some(dir);
-    }
-    let home = std::env::var("HOME").ok()?;
-    let dir = PathBuf::from(home).join(".local/state/omarchy/current");
-    dir.is_dir().then_some(dir)
-}
-
 fn hypr_option(name: &str) -> Option<Value> {
     let out = Command::new("hyprctl").args(["getoption", name, "-j"]).output().ok()?;
     if !out.status.success() {
@@ -937,115 +882,11 @@ fn pango_font_family(desc: &str) -> Option<String> {
     (!first.is_empty()).then(|| first.to_string())
 }
 
-fn first_hex(text: &str) -> Option<String> {
-    // Hyprland gradients look like "rgba(7aa2f7ee) rgba(...) 45deg"; plain colors "#7aa2f7".
-    if let Some(i) = text.find('#') {
-        return text.get(i..i + 7).map(str::to_string);
-    }
-    if let Some(i) = text.find("rgb") {
-        let inner = text[i..].split_once('(')?.1.split_once(')')?.0;
-        if inner.len() >= 6 && inner.chars().take(6).all(|c| c.is_ascii_hexdigit()) {
-            return Some(format!("#{}", &inner[..6]));
-        }
-    }
-    None
-}
-
-/// A theme's colors as Omarchy resolves them: `omarchy-theme-color --all`
-/// applies its aliases (legacy color0..color15 names, bg/fg), derived shades
-/// and mode (the `mode` key, `theme_type`, a `light.mode` marker, or the
-/// background's luminance), so every app on the desktop agrees. Without it,
-/// the file's own string keys.
-fn resolved_colors(file: &std::path::Path) -> std::collections::HashMap<String, String> {
-    let mut out = std::collections::HashMap::new();
-    if !file.is_file() {
-        return out;
-    }
-    // Omarchy mixes and judges the mode from #rrggbb only (anything else
-    // mixes as black), so it reads a copy in that form, with the light.mode
-    // marker beside it if the theme has one.
-    let text = std::fs::read_to_string(file).unwrap_or_default();
-    let normalized = normalize_hex_values(&text);
-    let copy = (normalized != text).then(|| normalized_copy(file, &normalized)).flatten();
-    let source = copy.as_ref().map(|d| d.join("colors.toml")).unwrap_or_else(|| file.to_path_buf());
-    let resolved = Command::new("omarchy-theme-color").arg("--file").arg(&source).arg("--all").output();
-    if let Some(dir) = &copy {
-        let _ = std::fs::remove_dir_all(dir);
-    }
-    if let Ok(res) = resolved
-        && res.status.success()
-    {
-        for line in String::from_utf8_lossy(&res.stdout).lines() {
-            if let Some((k, v)) = line.split_once('\t') {
-                out.insert(k.trim().to_string(), v.trim().to_string());
-            }
-        }
-        if !out.is_empty() {
-            return out;
-        }
-    }
-    if let Ok(table) = normalized.parse::<toml::Table>() {
-        for (k, v) in table {
-            if let Some(v) = v.as_str() {
-                out.insert(k, v.to_string());
-            }
-        }
-    }
-    out
-}
-
-/// The keys a colors.toml sets itself, before Omarchy fills in the rest.
-fn defined_color_keys(file: &std::path::Path) -> std::collections::HashSet<String> {
-    std::fs::read_to_string(file)
-        .ok()
-        .and_then(|s| normalize_hex_values(&s).parse::<toml::Table>().ok())
-        .map(|t| t.into_iter().filter(|(_, v)| v.as_str().is_some_and(|s| !s.trim().is_empty())).map(|(k, _)| k).collect())
-        .unwrap_or_default()
-}
-
-/// Every `#rgb` or `#rrggbbaa` value in a colors.toml as `#rrggbb`.
-fn normalize_hex_values(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(i) = rest.find('#') {
-        out.push_str(&rest[..i]);
-        let after = &rest[i + 1..];
-        let len = after.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(after.len());
-        let word = &rest[i..i + 1 + len];
-        match normalize_hex(word).filter(|_| len == 3 || len == 8) {
-            Some(hex) => out.push_str(&hex),
-            None => out.push_str(word),
-        }
-        rest = &after[len..];
-    }
-    out.push_str(rest);
-    out
-}
-
-/// A private directory holding `text` as colors.toml, and light.mode when
-/// the theme beside `file` has it.
-fn normalized_copy(file: &std::path::Path, text: &str) -> Option<PathBuf> {
-    use std::os::unix::fs::DirBuilderExt;
-    static COPIES: AtomicU64 = AtomicU64::new(0);
-    let n = COPIES.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("rex-community-theme-{}-{n}", std::process::id()));
-    std::fs::DirBuilder::new().mode(0o700).create(&dir).ok()?;
-    let marker = file.parent().is_some_and(|p| p.join("light.mode").exists());
-    let ok = std::fs::write(dir.join("colors.toml"), text).is_ok()
-        && (!marker || std::fs::write(dir.join("light.mode"), "").is_ok());
-    if !ok {
-        let _ = std::fs::remove_dir_all(&dir);
-        return None;
-    }
-    Some(dir)
-}
-
 /// Tokens as one JSON object for QML. The defaults are our own dark theme,
 /// tuned to sit where Rex's does: a near-black window with slightly lighter
-/// pane cards. Omarchy's colors replace them when present.
+/// pane cards. The chosen theme replaces them.
 fn read_tokens() -> Value {
     let mut t = json!({
-        "omarchy": false,
         "mode": "dark",
         "background": "#0e1116", "darkBackground": "#0a0d12", "darkerBackground": "#07090d",
         "lighterBackground": "#1e2023",
@@ -1062,122 +903,13 @@ fn read_tokens() -> Value {
     let obj = t.as_object_mut().unwrap();
 
     let cfg = theme_config().lock().unwrap().clone();
-    let mut omarchy_mode: Option<String> = None;
-    let mut applied_omarchy = false;
-
-    if let Some(dir) = omarchy_current() {
-        if let Ok(name) = std::fs::read_to_string(dir.join("theme.name")) {
-            obj.insert("themeName".into(), name.trim().into());
-        }
-        let theme = dir.join("theme");
-        let colors = resolved_colors(&theme.join("colors.toml"));
-        if let Some(m) = colors.get("mode") {
-            omarchy_mode = Some(m.clone());
-        }
-        let use_omarchy_colors = cfg.follow_omarchy && cfg.color_scheme == "auto" && !colors.is_empty();
-        if use_omarchy_colors {
-            applied_omarchy = true;
-            obj.insert("omarchy".into(), true.into());
-            // An empty or malformed value (a partial theme leaves the ANSI
-            // colors blank) counts as missing, so the default stays.
-            let get = |k: &str| {
-                let v = colors.get(k)?;
-                if k == "mode" { Some(v.clone()) } else { normalize_hex(v) }
-            };
-            for (key, name) in [
-                ("background", "background"), ("darkBackground", "dark_background"),
-                ("darkerBackground", "darker_background"), ("lighterBackground", "lighter_background"),
-                ("foreground", "foreground"), ("darkForeground", "dark_foreground"),
-                ("lightForeground", "light_foreground"), ("brightForeground", "bright_foreground"),
-                ("accent", "accent"), ("muted", "muted"), ("selection", "selection"), ("mode", "mode"),
-            ] {
-                if let Some(v) = get(name) {
-                    obj.insert(key.into(), v.into());
-                }
-            }
-            // Same mapping as Omarchy's ghostty.conf.tpl.
-            let order = [
-                "background", "red", "green", "yellow", "blue", "magenta", "cyan", "foreground", "muted",
-                "bright_red", "bright_green", "bright_yellow", "bright_blue", "bright_magenta", "bright_cyan",
-                "bright_foreground",
-            ];
-            // Missing colors in a light theme take light-background
-            // defaults, so they still read (the built-in ones are for dark).
-            let light = obj["mode"].as_str() == Some("light");
-            let defaults: Vec<Value> = if light {
-                ["#1f2328", "#c4313b", "#2f7d32", "#8a6100", "#2f5fbf", "#8e44ad", "#0f6e7d", "#4a4e55",
-                 "#5f646d", "#b02a35", "#276b2a", "#7a5600", "#2a54a8", "#7d3c98", "#0d6170", "#2b2f36"]
-                    .iter()
-                    .map(|c| Value::from(*c))
-                    .collect()
-            } else {
-                obj["palette"].as_array().cloned().unwrap_or_default()
-            };
-            let defined = defined_color_keys(&theme.join("colors.toml"));
-            // Omarchy's own names for magenta count too.
-            let has = |k: &str| {
-                defined.contains(k)
-                    || (k == "magenta" && defined.contains("purple"))
-                    || (k == "bright_magenta" && defined.contains("bright_purple"))
-            };
-            let palette: Vec<Value> = order
-                .iter()
-                .enumerate()
-                .map(|(i, k)| {
-                    // A hue (light or dark theme) the file leaves out, a
-                    // bright one along with its base: Omarchy would fill it
-                    // from the foreground, so the defaults stand in.
-                    const HUES: [&str; 6] = ["red", "green", "yellow", "blue", "magenta", "cyan"];
-                    let base = k.strip_prefix("bright_").unwrap_or(k);
-                    let defined_at = |name: &str| has(name) || order.iter().position(|o| *o == name).is_some_and(|j| has(&format!("color{j}")));
-                    let filled_in = HUES.contains(&base) && !defined_at(k) && !defined_at(base);
-                    if filled_in { defaults[i].clone() } else { get(k).map(Value::from).unwrap_or_else(|| defaults[i].clone()) }
-                })
-                .collect();
-            obj.insert("palette".into(), palette.into());
-        }
-
-        if let Some(shell) = std::fs::read_to_string(theme.join("shell.toml"))
-            .ok()
-            .and_then(|s| s.parse::<toml::Table>().ok())
-        {
-            if let Some(border) = shell
-                .get("hyprland")
-                .and_then(|h| h.get("active-border"))
-                .and_then(|v| v.as_str())
-                .and_then(first_hex)
-                .filter(|_| use_omarchy_colors)
-            {
-                obj.insert("accent".into(), border.into());
-            }
-            if let Some(controls) = shell.get("controls").and_then(|c| c.as_table()) {
-                if let Some(a) = controls.get("normal-fill-alpha").and_then(|v| v.as_float()) {
-                    obj.insert("controlFill".into(), a.into());
-                }
-                if let Some(a) = controls.get("normal-border-alpha").and_then(|v| v.as_float()) {
-                    obj.insert("controlBorder".into(), (a * 0.5).into());
-                }
-            }
-            if let Some(size) = shell.get("font").and_then(|f| f.get("base-size")).and_then(|v| v.as_integer()) {
-                obj.insert("baseSize".into(), size.into());
-            }
-        }
-
-        if let Ok(out) = Command::new("omarchy-font-current").output() {
-            let family = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            if !family.is_empty() {
-                obj.insert("monoFont".into(), family.into());
-            }
-        }
-    }
-
-    // Apply the chosen built-in or custom Rex theme whenever we aren't
-    // following Omarchy's live colors.
-    if !applied_omarchy {
+    // The chosen built-in or custom Rex theme for the current mode.
+    {
         let effective_mode = match cfg.color_scheme.as_str() {
             "light" => "light",
             "dark" => "dark",
-            _ => omarchy_mode.as_deref().unwrap_or("dark"),
+            _ if cfg.system_light => "light",
+            _ => "dark",
         };
         let target_id = if effective_mode == "light" { &cfg.light_theme_id } else { &cfg.dark_theme_id };
         let fallback_id = if effective_mode == "light" { "merino-light" } else { "merino-dark" };
@@ -1225,7 +957,7 @@ fn read_tokens() -> Value {
     }
 
     // Match the terminal size the user already picked in Ghostty (points -> px),
-    // following XDG_CONFIG_HOME and working outside Omarchy too.
+    // following XDG_CONFIG_HOME.
     if let Some(px) = xdg_config_home().and_then(|dir| ghostty_font_size_px(&dir)) {
         obj.insert("monoSize".into(), px.into());
     }
@@ -1235,7 +967,7 @@ fn read_tokens() -> Value {
         obj.insert("uiFont".into(), family.into());
     }
 
-    // Hyprland, Omarchy or not.
+    // Hyprland's own look, when running under it.
     if let Some(v) = hypr_option("decoration:rounding").and_then(|v| v["int"].as_i64()) {
         obj.insert("hyprRadius".into(), v.into());
     }
@@ -1432,6 +1164,23 @@ fn derive_surfaces(obj: &mut Map<String, Value>) {
         .map(|p| p.iter().map(|c| Value::from(on_color(c.as_str().unwrap_or("#000000"), &chrome, &fg))).collect())
         .unwrap_or_default();
     obj.insert("onPalette".into(), on_palette.into());
+    // Shell commands shown in the app (the setup screen), colored the way a
+    // terminal theme would: each at 4.5:1 on the input-field shade they sit
+    // on, so yellow on a light theme still reads. Comments are dimmer.
+    let field = mix(&card, &fg, 0.175);
+    let ansi = |i: usize, fallback: &str| {
+        obj["palette"].as_array().and_then(|p| p.get(i)).and_then(Value::as_str).unwrap_or(fallback).to_string()
+    };
+    for (key, color) in [
+        ("codeCommand", ansi(2, "#8fcf7a")),
+        ("codeFlag", ansi(3, "#e8c46c")),
+        ("codeOperator", ansi(5, "#c08cf0")),
+        ("codeString", ansi(6, "#62c7d9")),
+    ] {
+        let c = state_text(&fg, &color, &[&field]);
+        obj.insert(key.into(), c.into());
+    }
+    obj.insert("codeComment".into(), readable_mix(&fg, &field, 0.45, &field, 3.5).into());
     let red = obj["palette"].as_array().and_then(|p| p.get(1)).and_then(Value::as_str).unwrap_or("#ef6b73").to_string();
     obj.insert(
         "dangerText".into(),
@@ -1560,27 +1309,6 @@ mod tests {
         for bad in ["", "#", "1a1b26", "#12345", "#gggggg", "red"] {
             assert_eq!(normalize_hex(bad), None, "{bad}");
         }
-    }
-
-    #[test]
-    fn short_colors_resolve_like_long_ones() {
-        let text = "background = \"#fff\" # white\naccent = '#2671D980'\nname = \"#tag\"\nx = \"#123456\"\n";
-        assert_eq!(
-            normalize_hex_values(text),
-            "background = \"#ffffff\" # white\naccent = '#2671d9'\nname = \"#tag\"\nx = \"#123456\"\n"
-        );
-        let dir = std::env::temp_dir().join(format!("la-theme-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("colors.toml"), "background = \"#fff\"\nforeground = \"#111\"\n").unwrap();
-        std::fs::write(dir.join("light.mode"), "").unwrap();
-        let copy = normalized_copy(&dir.join("colors.toml"), "background = \"#ffffff\"\n").unwrap();
-        assert!(copy.join("light.mode").exists());
-        assert_eq!(std::fs::read_to_string(copy.join("colors.toml")).unwrap(), "background = \"#ffffff\"\n");
-        let colors = resolved_colors(&dir.join("colors.toml"));
-        assert_eq!(colors.get("background").map(String::as_str), Some("#ffffff"));
-        std::fs::remove_dir_all(&copy).unwrap();
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

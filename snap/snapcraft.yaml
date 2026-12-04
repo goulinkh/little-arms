@@ -21,15 +21,15 @@ description: |
   - Local and remote (ssh://, http://, https://, Tailscale) Rex servers
   - Terminal rendering backed by statically linked libghostty-vt
   - Tiled splits, floating windows, pane zoom, and activity tracking
-  - Omarchy theme sync, built-in themes, and Ghostty/iTerm theme import
+  - Built-in themes that follow the system's light or dark mode, and Ghostty/iTerm theme import
   - Command Palette, interactive Settings, and customizable shortcuts
 
 
 license: MIT
-website: https://github.com/goulinkh/little-arms
-source-code: https://github.com/goulinkh/little-arms
-issues: https://github.com/goulinkh/little-arms/issues
-contact: https://github.com/goulinkh/little-arms/issues
+website: https://github.com/goulinkh/rex-community
+source-code: https://github.com/goulinkh/rex-community
+issues: https://github.com/goulinkh/rex-community/issues
+contact: https://github.com/goulinkh/rex-community/issues
 icon: packaging/icons/rex-community.png
 
 grade: stable

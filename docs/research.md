@@ -1,6 +1,6 @@
 # Rex research for Rex Community Client
 
-Rex is a terminal multiplexer with a server/client split; Rex Community Client is a Linux GUI client for that server. Everything a client needs is in the server's own API docs, and the terminal stream is built on libghostty-vt, which Omarchy already ships.
+Rex is a terminal multiplexer with a server/client split; Rex Community Client is a Linux GUI client for that server. Everything a client needs is in the server's own API docs, and the terminal stream is built on libghostty-vt, which some distributions' `ghostty` packages already ship.
 
 Research done 2026-11-25 against Rex server `0.1.0-snapshot.2629` (API revision 23) and Rex for Mac `0.1.0-preview.34` (build 2116).
 
@@ -17,7 +17,7 @@ Deep-dive appendices:
 | Live server `GET /llms.txt` and `GET /api/help` over the local socket | The wire protocol (control + data WebSockets) and JSON Schema for every method and event |
 | [Rex community MCP](https://www.superlogical.com/rex/docs/beta/community-mcp) | Changelog for every platform, and the bug and feature discussions from the Rex Beta Discord |
 | `Rex.dmg` (static analysis only, nothing executed) | Mac app architecture, frameworks, URL scheme, default shortcuts, connection flow |
-| `/usr/include/ghostty/vt/*.h` (Omarchy `ghostty 1.4.0` package) | libghostty-vt C API: terminal, snapshot decoder, render state, key/mouse encoders, selection, search |
+| `/usr/include/ghostty/vt/*.h` (a distribution `ghostty 1.4.0` package) | libghostty-vt C API: terminal, snapshot decoder, render state, key/mouse encoders, selection, search |
 | A probe client written for this research | Proof that the system libghostty-vt decodes a real Rex terminal stream |
 
 Raw notes (the Mac teardown and the Discord research) live outside the repo in `~/Work/rex-community-research/notes/`. They stay out of git on purpose: one is a teardown of a proprietary app and the other quotes a private Discord.
@@ -91,7 +91,7 @@ This was the biggest risk, so I tested it instead of guessing.
 
 The Mac app doesn't embed GhosttyKit (Ghostty's full app library). It links **libghostty-vt** (the C library, ABI version 1.0.1) through a Swift package called `swift-ghostty`, keeps a local terminal replica (snapshot decode, then live bytes), and draws it with its own Metal renderer. Keys that aren't bound get encoded locally with libghostty's key encoder.
 
-Omarchy's `ghostty 1.4.0` package ships `/usr/lib/libghostty-vt.so` with headers for the same pieces: `snapshot.h` (decoder), `render.h` (dirty rows and cells for a renderer), `key/encoder.h`, `mouse/encoder.h`, `selection.h`, `search.h`, `formatter.h` and `kitty_graphics.h`.
+A distribution `ghostty 1.4.0` package ships `/usr/lib/libghostty-vt.so` with headers for the same pieces: `snapshot.h` (decoder), `render.h` (dirty rows and cells for a renderer), `key/encoder.h`, `mouse/encoder.h`, `selection.h`, `search.h`, `formatter.h` and `kitty_graphics.h`.
 
 The probe (in `~/Work/rex-community-research/probe/`) did this against the local server:
 
@@ -202,19 +202,19 @@ My recommendation:
 - Still honor `cmd`/`super` bindings from `init.lua` for people who free up Super.
 - Make everything rebindable, and add a raw input toggle.
 
-### Omarchy integration
+### Desktop integration
 
 | Need | How |
 | --- | --- |
-| Follow the theme | Read `~/.local/state/omarchy/current/theme/colors.toml` (semantic palette: `background`, `foreground`, `accent`, 16 ANSI colors, `mode`). Watch the directory, since `omarchy-theme-set` replaces it, and retint live. Push the palette to the server with `com.superlogical.terminal.set_theme` for blocks we own. Outside Omarchy, fall back to the libadwaita light/dark preference. |
+| Follow the theme | Follow the desktop's light/dark preference and retint live. Push the palette to the server with `com.superlogical.terminal.set_theme` for blocks we own. |
 | Tiled windows | Never move or resize our own window, no saved frames, a compact optional header, and re-layout on every configure. |
 | Keyboard-first | Command palette as the hub, every action bindable, visible key-sequence hints and a mode indicator. |
 | `.desktop` entry | `.desktop` + AppStream metainfo + icon, single-instance GApplication with command-line actions (`rex-community --toggle`). |
 | Wayland native | GTK4 is Wayland-first; text-input-v3 IME through `GtkIMContext`; fractional scaling handled by GTK. |
-| Notifications | `GNotification` → `org.freedesktop.Notifications` (mako on Omarchy), with a default action that focuses the pane. |
+| Notifications | `GNotification` → `org.freedesktop.Notifications` (mako, GNOME Shell and others), with a default action that focuses the pane. |
 | Keyring | Secret Service through `oo7` (talks to gnome-keyring or the portal). |
 | Global hotkey | XDG GlobalShortcuts portal (xdg-desktop-portal-hyprland supports it), plus a documented Hyprland bind calling `rex-community --toggle`. |
-| Packaging | A `PKGBUILD` in the repo, depending on `gtk4`, `libadwaita`, `ghostty` (for `libghostty-vt`) and `rex`. omarchy-pkgs can pick that up directly. |
+| Packaging | A `PKGBUILD` in the repo, depending on `gtk4`, `libadwaita`, `ghostty` (for `libghostty-vt`) and `rex`. |
 
 ## Open questions
 

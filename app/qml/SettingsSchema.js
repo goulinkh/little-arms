@@ -35,7 +35,7 @@ var rows = [
 
     // Interface
     { key: "colorScheme", page: "interface", section: "Appearance", control: "segmented",
-      title: "Color scheme", desc: "Follow the system or Omarchy appearance, or lock Light or Dark mode.",
+      title: "Color scheme", desc: "Follow the system appearance, or lock Light or Dark mode.",
       choices: [{ id: "auto", title: "Auto" }, { id: "light", title: "Light" }, { id: "dark", title: "Dark" }],
       action: "client.setting.interface.appearance.scheme", paletteTitle: "Color Scheme" },
     { key: "cornerStyle", page: "interface", section: "Appearance", control: "segmented",
@@ -181,10 +181,6 @@ var rows = [
       action: "client.setting.terminal.advanced_fonts.smoothing", paletteTitle: "Font Smoothing" },
 
     // Searchable / palette-indexed rows for custom pages (Themes, Terminal, Notifications, Integrations, Shortcuts, Server, Remote Hosts)
-    { key: "themeSource", page: "themes", section: "Colors", control: "segmented", customOnly: true,
-      title: "Theme source", desc: "Follow the current Omarchy theme, or choose from Rex's Light and Dark theme galleries.",
-      choices: [{ id: "omarchy", title: "Omarchy" }, { id: "rex", title: "Rex Themes" }],
-      action: "client.setting.themes.source", paletteTitle: "Theme Source" },
     { key: "fontDelta", page: "terminal", section: "Typography", control: "stepper", min: -8, max: 24, customOnly: true,
       title: "Font size", desc: "Terminal text size.",
       action: "client.setting.terminal.typography.size", paletteTitle: "Terminal Font Size" },

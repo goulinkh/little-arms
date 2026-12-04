@@ -1,6 +1,6 @@
 # Design: looking like Rex on Linux
 
-Rex Community Client should look and feel like Rex, not like a GTK or KDE app, and pick up its colors, corner radius and motion from Omarchy. This doc is the visual spec we build against.
+Rex Community Client should look and feel like Rex, not like a GTK or KDE app, while respecting the desktop's light or dark preference, fonts, and, under Hyprland, its corner radius and motion. This doc is the visual spec we build against.
 
 It's based on three videos of Rex for Mac 0.1.0-preview builds:
 
@@ -85,24 +85,23 @@ Taken from full-resolution screenshots of Rex for Mac 0.1.0-preview.34 with its 
 
 Rex Community Client reproduces these as mixes of the pane color toward the text color (see `derive_surfaces` in `app/src/theme.rs`), so any theme gets the same relationships.
 
-## Omarchy tokens
+## Theme tokens
 
-Rex Community Client reads the same sources as Omarchy's own shell (`~/omarchy/shell/Commons/Style.qml`) and refreshes them on every theme change and Hyprland config reload.
+Colors come from the chosen built-in or custom Rex theme: one for Light mode and one for Dark. The Auto color scheme picks between them from the desktop's preference, which Qt reads (on GNOME through the settings portal), and switches live. Imported Ghostty and iTerm themes join the same galleries.
 
-| Rex element | Omarchy source |
+| Rex element | Source |
 | --- | --- |
-| Window / chrome background | `colors.toml` `background` (chrome uses `dark_background`) |
-| Pane card background | `colors.toml` `background` |
-| Text, dim text | `foreground`, `dark_foreground` |
-| Accent (focused pane, palette selection, dots) | `colors.toml` `accent`, or `shell.toml` `[hyprland] active-border` so it matches the active window border |
-| Pill fills, hover and selected states, border widths and alphas | `shell.toml` `[controls]` |
-| Terminal palette | `colors.toml` named colors, mapped the same way as `ghostty.conf.tpl` |
+| Window / chrome background | The theme's background, mixed toward its text (light) or black (dark) |
+| Pane card background | The theme's background |
+| Text | The theme's foreground |
+| Accent (focused pane, palette selection, dots) | The theme's blue (ANSI 4) |
+| Terminal palette | The theme's 16 ANSI colors |
+| UI font | GNOME's interface font, when running on GNOME |
+| Terminal font size | Ghostty's `font-size`, when it's set |
 | Corner radius (cards, palette, pills) | Rex's own by default; "Corner Style: Match Hyprland" uses `decoration:rounding` |
-| Pane inset | Hyprland `general:gaps_in` |
-| Font scale | `shell.toml` `[font] base-size` |
-| Reduce motion | Hyprland animations off, same as the shell's `reduceMotion` |
+| Reduce motion | Hyprland animations off |
 
-Outside Omarchy, Rex Community Client falls back to its own built-in themes and a default radius close to Rex's.
+The Hyprland values refresh on every Hyprland config reload.
 
 ## Icons
 

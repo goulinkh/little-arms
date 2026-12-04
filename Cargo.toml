@@ -7,7 +7,7 @@ version = "0.1.2"
 edition = "2024"
 rust-version = "1.90"
 license = "MIT"
-repository = "https://github.com/goulinkh/little-arms"
+repository = "https://github.com/goulinkh/rex-community"
 
 [profile.release]
 lto = "thin"

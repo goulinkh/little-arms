@@ -200,7 +200,8 @@ Window {
 
     function syncTheme() {
         Theme.setThemeConfig(JSON.stringify({
-            source: Prefs.themeSource || "omarchy",
+            // Qt reads the desktop's preference (GNOME's through the portal).
+            systemMode: Qt.styleHints.colorScheme === Qt.ColorScheme.Light ? "light" : "dark",
             colorScheme: Prefs.colorScheme || "auto",
             lightId: Prefs.lightThemeId || "merino-light",
             darkId: Prefs.darkThemeId || "merino-dark",
@@ -402,12 +403,16 @@ Window {
         target: Theme
         function onTokensJsonChanged() { Workspace.setTerminalTheme(JSON.stringify(Style.t.terminalTheme)); }
     }
+    // The Auto color scheme follows the desktop switching light and dark.
+    Connections {
+        target: Qt.styleHints
+        function onColorSchemeChanged() { root.syncTheme(); }
+    }
     Connections {
         target: Prefs
         function onRemoteControlChanged() { Workspace.setRemoteControl(Prefs.remoteControl); }
         function onAutobalanceSplitsChanged() { Workspace.setAutobalanceSplits(Prefs.autobalanceSplits); }
         function onTerminalStartupCommandChanged() { Workspace.setStartupCommand(Prefs.terminalStartupCommand); }
-        function onThemeSourceChanged() { root.syncTheme(); }
         function onColorSchemeChanged() { root.syncTheme(); }
         function onLightThemeIdChanged() { root.syncTheme(); }
         function onDarkThemeIdChanged() { root.syncTheme(); }
@@ -1237,8 +1242,11 @@ Window {
                         id: setupText
                         anchors.centerIn: parent
                         width: Math.min(implicitWidth, parent.parent.width - 24)
-                        text: emptyState.setupCommands
-                        textFormat: TextEdit.PlainText
+                        text: Actions.highlightShell(emptyState.setupCommands, {
+                            comment: Style.t.codeComment, command: Style.t.codeCommand, flag: Style.t.codeFlag,
+                            string: Style.t.codeString, operator: Style.t.codeOperator
+                        })
+                        textFormat: TextEdit.RichText
                         wrapMode: TextEdit.Wrap
                         readOnly: true
                         selectByMouse: true
@@ -1593,7 +1601,7 @@ Window {
     }
 
     // App shortcuts: Rex's defaults with Ctrl+Shift where Rex uses Cmd, the
-    // Ghostty-style splits, Alt and Ctrl+Alt from Omarchy's tmux config, and
+    // Ghostty-style splits, tmux-style Alt and Ctrl+Alt bindings, and
     // Ctrl+Space as the leader. A binding in init.lua will replace these once
     // the client reads its keymap from the server.
     // Off while the leader waits, so a second press of its chord reaches

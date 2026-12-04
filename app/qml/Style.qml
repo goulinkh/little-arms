@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import RexCommunity
 
-// Design tokens for every component: the theme (Omarchy or built-in/custom Rex
+// Design tokens for every component: the theme (built-in or custom Rex
 // themes) plus corner, density, font, and motion rules.
 QtObject {
     readonly property var t: JSON.parse(Theme.tokensJson)

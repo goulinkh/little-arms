@@ -11,7 +11,7 @@ Unofficial Linux client for [Rex](https://www.superlogical.com/rex/docs/), until
 - Native Wayland client for local and remote (`ssh://`, `http://`, `https://`, Tailscale) Rex servers
 - Terminal rendering backed by statically linked `libghostty-vt` (Kitty graphics, ligatures, cursor styles, OSC 52 clipboard, clickable links with automatic SSH port forwarding)
 - Tiled splits, multi-pane floating windows, pane zoom, drag-and-drop tabs/panes, and session/tab activity tracking
-- Automatic Omarchy theme sync plus built-in Rex themes and Ghostty/iTerm theme import
+- Built-in Rex themes that follow the system's light or dark mode, plus Ghostty/iTerm theme import
 - Command Palette, interactive Settings window, and customizable keyboard shortcuts
 
 ## Installing
@@ -47,7 +47,7 @@ The snap is sandboxed and can't reach your local Rex server on its own. Install 
 sh /snap/rex-community/current/bin/rex-host-bridge
 ```
 
-It adds a systemd user socket that forwards the snap's connections to the server. Remote servers work without it. A few features that need the host's `rex` command or your dotfiles aren't available in the snap: starting and stopping the server, port forwarding, agent integrations and Omarchy theme sync.
+It adds a systemd user socket that forwards the snap's connections to the server. Remote servers work without it. A few features that need the host's `rex` command or your dotfiles aren't available in the snap: starting and stopping the server, port forwarding, agent integrations, and reading desktop settings such as Hyprland's corners.
 
 To build the `.snap` package locally from this repository:
 
@@ -84,8 +84,8 @@ Dependencies:
 Clone the repo, build `libghostty-vt` once (downloaded from Ghostty's release archive and checked against pinned SHA-256 hashes), then build the app:
 
 ```sh
-git clone https://github.com/goulinkh/little-arms.git
-cd little-arms
+git clone https://github.com/goulinkh/rex-community.git
+cd rex-community
 scripts/build-libghostty-vt.sh
 cargo build --release -p rex-community
 ```

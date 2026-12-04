@@ -7,3 +7,4 @@
 /packaging/arch/rex-community/
 /third_party/
 /*.snap
+/creds.txt
