@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Window
-import LittleArms
+import RexCommunity
 import "../SettingsSchema.js" as Schema
 
 // Rex's Settings window as an overlay card: sidebar with Search Settings,
@@ -281,7 +281,7 @@ Item {
                                 border.width: wrap.chosen ? 1 : 0
                                 border.color: Qt.lighter(Style.t.containerActive, 1.35)
 
-                                // Server header row uses the Little Arms mark + two-line status.
+                                // Server header row uses the app mark + two-line status.
                                 Image {
                                     id: serverMark
                                     visible: wrap.isServer
@@ -294,7 +294,7 @@ Item {
                                     mipmap: true
                                     sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                                     sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
-                                    source: Qt.resolvedUrl("../../../packaging/icons/rex.png")
+                                    source: Qt.resolvedUrl("../../../packaging/icons/rex-community.png")
                                 }
                                 Column {
                                     visible: wrap.isServer

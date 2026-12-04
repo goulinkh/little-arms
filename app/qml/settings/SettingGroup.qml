@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // A titled group of rows in a rounded box, like the grouped sections of
 // Rex's Settings window.

@@ -448,11 +448,11 @@ impl Control {
                 let this = self.clone();
                 tokio::spawn(async move {
                     if let Err(e) = this.wait(&method, id, rx).await {
-                        eprintln!("little-arms: {e}");
+                        eprintln!("rex-community: {e}");
                     }
                 });
             }
-            Err(e) => eprintln!("little-arms: {method}: {e}"),
+            Err(e) => eprintln!("rex-community: {method}: {e}"),
         }
     }
 }

@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // Settings > Terminal: matches Rex for Mac's Typography bar + live preview,
 // Colors, Cursor (with live preview), Keyboard, Resizing, Selection (with live

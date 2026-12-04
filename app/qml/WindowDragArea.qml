@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import LittleArms
+import RexCommunity
 
 // Empty toolbar space that moves the window when dragged and maximizes or
 // restores it on a double click, like a title bar. Put it under the

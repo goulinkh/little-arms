@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import LittleArms
+import RexCommunity
 import "Actions.js" as Actions
 
 // One pane, drawn like Rex's. The focused pane is a card a shade lighter than
@@ -137,7 +137,7 @@ Item {
     property bool inputHeld: false
     function act(name) {
         if (name.startsWith("pane.split") && !splitAllowed(name)) {
-            console.warn("little-arms: the pane is too small to split");
+            console.warn("rex-community: the pane is too small to split");
             return;
         }
         // Through the window's `run`, the way the shortcuts go.

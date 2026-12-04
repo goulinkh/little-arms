@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic as C
 import QtQuick.Effects
-import LittleArms
+import RexCommunity
 
 // The Activity popup that the eye opens when the toolbar is showing.
 C.Popup {

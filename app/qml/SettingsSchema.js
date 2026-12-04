@@ -1,6 +1,6 @@
 .pragma library
 
-// Every client setting Little Arms shows, laid out like Rex for Mac's
+// Every client setting Rex Community Client shows, laid out like Rex for Mac's
 // Settings window (same sidebar order, grouped sections, sub-pages, and
 // wording where they apply on Linux). The Settings overlay renders pages from
 // these rows, its search spotlight filters them, and the command palette gets

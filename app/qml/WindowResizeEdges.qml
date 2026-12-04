@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import LittleArms
+import RexCommunity
 
 // Without server-side decorations nothing resizes the window, so its outer
 // few pixels do: edges and corners hand off to the compositor.

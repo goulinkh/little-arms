@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // A quiet capsule at the bottom of the panes, for links: one when a click
 // starts a forward from a remote host (with Copy Link, as in Rex), or when a

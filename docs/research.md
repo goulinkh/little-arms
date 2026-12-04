@@ -1,6 +1,6 @@
-# Rex research for Little Arms
+# Rex research for Rex Community Client
 
-Rex is a terminal multiplexer with a server/client split; Little Arms is a Linux GUI client for that server. Everything a client needs is in the server's own API docs, and the terminal stream is built on libghostty-vt, which Omarchy already ships.
+Rex is a terminal multiplexer with a server/client split; Rex Community Client is a Linux GUI client for that server. Everything a client needs is in the server's own API docs, and the terminal stream is built on libghostty-vt, which Omarchy already ships.
 
 Research done 2026-11-25 against Rex server `0.1.0-snapshot.2629` (API revision 23) and Rex for Mac `0.1.0-preview.34` (build 2116).
 
@@ -20,7 +20,7 @@ Deep-dive appendices:
 | `/usr/include/ghostty/vt/*.h` (Omarchy `ghostty 1.4.0` package) | libghostty-vt C API: terminal, snapshot decoder, render state, key/mouse encoders, selection, search |
 | A probe client written for this research | Proof that the system libghostty-vt decodes a real Rex terminal stream |
 
-Raw notes (the Mac teardown and the Discord research) live outside the repo in `~/Work/little-arms-research/notes/`. They stay out of git on purpose: one is a teardown of a proprietary app and the other quotes a private Discord.
+Raw notes (the Mac teardown and the Discord research) live outside the repo in `~/Work/rex-community-research/notes/`. They stay out of git on purpose: one is a teardown of a proprietary app and the other quotes a private Discord.
 
 ## What Rex is
 
@@ -28,7 +28,7 @@ Rex calls itself "the multiplexer for all work." A server runs your terminals an
 
 - **Official clients:** macOS and the `rex` CLI (public beta), iOS and Windows (enrolled testers). The [installation page](https://www.superlogical.com/rex/docs/installation) says "We have a Rex client for Linux that isn't part of testing yet."
 - **Servers:** Linux, FreeBSD, Windows. On Linux it's a package with systemd user and system units, a socket-activated `rex.socket`, and the `xterm-rex` terminfo.
-- **Privacy stance:** no telemetry, no crash reporting, no accounts or license checks ([privacy](https://www.superlogical.com/rex/docs/reference/privacy)). Little Arms should match that exactly.
+- **Privacy stance:** no telemetry, no crash reporting, no accounts or license checks ([privacy](https://www.superlogical.com/rex/docs/reference/privacy)). Rex Community Client should match that exactly.
 
 ### Data model
 
@@ -93,7 +93,7 @@ The Mac app doesn't embed GhosttyKit (Ghostty's full app library). It links **li
 
 Omarchy's `ghostty 1.4.0` package ships `/usr/lib/libghostty-vt.so` with headers for the same pieces: `snapshot.h` (decoder), `render.h` (dirty rows and cells for a renderer), `key/encoder.h`, `mouse/encoder.h`, `selection.h`, `search.h`, `formatter.h` and `kitty_graphics.h`.
 
-The probe (in `~/Work/little-arms-research/probe/`) did this against the local server:
+The probe (in `~/Work/rex-community-research/probe/`) did this against the local server:
 
 1. Opened a control WebSocket over the Unix socket with a hand-rolled client, created a throwaway session, resized it to 80x12 and typed a command.
 2. Got a data ticket, did the binary handshake, and captured 5,028 stream bytes (`GHOSTSNP`, format version 1).
@@ -178,7 +178,7 @@ Pulled from the changelog and Discord feedback through the community MCP.
   - Lua is for human-written config and JSON for machine-written settings.
 - **Third-party clients:** a user built an unofficial Safari client on Ghostty WASM, and the streaming API discussion has no team reply yet. The protocol is documented by the server itself, but treat it as subject to change and pin to the API revision.
 
-## What this means for Little Arms
+## What this means for Rex Community Client
 
 ### Things a Linux client has to own
 
@@ -209,11 +209,11 @@ My recommendation:
 | Follow the theme | Read `~/.local/state/omarchy/current/theme/colors.toml` (semantic palette: `background`, `foreground`, `accent`, 16 ANSI colors, `mode`). Watch the directory, since `omarchy-theme-set` replaces it, and retint live. Push the palette to the server with `com.superlogical.terminal.set_theme` for blocks we own. Outside Omarchy, fall back to the libadwaita light/dark preference. |
 | Tiled windows | Never move or resize our own window, no saved frames, a compact optional header, and re-layout on every configure. |
 | Keyboard-first | Command palette as the hub, every action bindable, visible key-sequence hints and a mode indicator. |
-| `.desktop` entry | `.desktop` + AppStream metainfo + icon, single-instance GApplication with command-line actions (`little-arms --toggle`). |
+| `.desktop` entry | `.desktop` + AppStream metainfo + icon, single-instance GApplication with command-line actions (`rex-community --toggle`). |
 | Wayland native | GTK4 is Wayland-first; text-input-v3 IME through `GtkIMContext`; fractional scaling handled by GTK. |
 | Notifications | `GNotification` → `org.freedesktop.Notifications` (mako on Omarchy), with a default action that focuses the pane. |
 | Keyring | Secret Service through `oo7` (talks to gnome-keyring or the portal). |
-| Global hotkey | XDG GlobalShortcuts portal (xdg-desktop-portal-hyprland supports it), plus a documented Hyprland bind calling `little-arms --toggle`. |
+| Global hotkey | XDG GlobalShortcuts portal (xdg-desktop-portal-hyprland supports it), plus a documented Hyprland bind calling `rex-community --toggle`. |
 | Packaging | A `PKGBUILD` in the repo, depending on `gtk4`, `libadwaita`, `ghostty` (for `libghostty-vt`) and `rex`. omarchy-pkgs can pick that up directly. |
 
 ## Open questions
@@ -222,4 +222,4 @@ My recommendation:
 2. Which mouse and wheel fields are required in `block.event`? The schema came from binary strings, not docs.
 3. What does the welcome's `carriers` field (QUIC) advertise, and is it worth supporting for latency?
 4. Will `ssh://host/SOCKET` map to `rex -S SOCKET __internal dial-stdio` on the remote?
-5. Do we want to be the second "app" client? With a Mac and Little Arms both connected, `rex do` with no `-C` becomes ambiguous; the label setting matters more than it looks.
+5. Do we want to be the second "app" client? With a Mac and Rex Community Client both connected, `rex do` with no `-C` becomes ambiguous; the label setting matters more than it looks.

@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // A toolbar or header glyph: no chrome until hovered.
 Rectangle {

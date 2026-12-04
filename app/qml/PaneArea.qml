@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Window
-import LittleArms
+import RexCommunity
 import "Actions.js" as Actions
 import "Programs.js" as Programs
 

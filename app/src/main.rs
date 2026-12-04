@@ -24,7 +24,7 @@ fn split_cli_args(args: impl IntoIterator<Item = OsString>) -> Result<(Vec<OsStr
             for item in iter {
                 match item.into_string() {
                     Ok(s) => cmd.push(s),
-                    Err(_) => return Err("little-arms: -e arguments must be valid UTF-8".into()),
+                    Err(_) => return Err("rex-community: -e arguments must be valid UTF-8".into()),
                 }
             }
             return Ok((qt_args, (!cmd.is_empty()).then_some(cmd)));
@@ -64,16 +64,16 @@ fn main() {
     }
     let mut app = platform::new_gui_application(&qargs);
     if let Some(mut app) = app.as_mut() {
-        app.as_mut().set_application_name(&QString::from("little-arms"));
+        app.as_mut().set_application_name(&QString::from("rex-community"));
         app.as_mut().set_application_version(&QString::from(env!("CARGO_PKG_VERSION")));
     }
 
-    platform::set_desktop_file_name("little-arms");
-    platform::set_window_icon("rex", ":/qt/qml/packaging/icons/rex.png");
+    platform::set_desktop_file_name("rex-community");
+    platform::set_window_icon("rex-community", ":/qt/qml/packaging/icons/rex-community.png");
 
     let mut engine = QQmlApplicationEngine::new();
     if let Some(engine) = engine.as_mut() {
-        engine.load(&QUrl::from("qrc:/qt/qml/LittleArms/qml/Main.qml"));
+        engine.load(&QUrl::from("qrc:/qt/qml/RexCommunity/qml/Main.qml"));
     }
 
     let code = app.as_mut().map(|app| app.exec()).unwrap_or(0);
@@ -100,26 +100,26 @@ mod tests {
     fn splits_qt_and_exec_args_around_dash_e() {
         let os = |s: &[&str]| s.iter().map(OsString::from).collect::<Vec<_>>();
         let st = |s: &[&str]| s.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
-        assert_eq!(split_cli_args(os(&["little-arms"])).unwrap(), (os(&["little-arms"]), None));
+        assert_eq!(split_cli_args(os(&["rex-community"])).unwrap(), (os(&["rex-community"]), None));
         assert_eq!(
-            split_cli_args(os(&["little-arms", "--screenshot=/tmp/x.png"])).unwrap(),
-            (os(&["little-arms", "--screenshot=/tmp/x.png"]), None)
+            split_cli_args(os(&["rex-community", "--screenshot=/tmp/x.png"])).unwrap(),
+            (os(&["rex-community", "--screenshot=/tmp/x.png"]), None)
         );
-        assert_eq!(split_cli_args(os(&["little-arms", "-e"])).unwrap(), (os(&["little-arms"]), None));
+        assert_eq!(split_cli_args(os(&["rex-community", "-e"])).unwrap(), (os(&["rex-community"]), None));
         assert_eq!(
-            split_cli_args(os(&["little-arms", "-e", "/usr/bin/echo", "-platform", "bogus"])).unwrap(),
-            (os(&["little-arms"]), Some(st(&["/usr/bin/echo", "-platform", "bogus"])))
+            split_cli_args(os(&["rex-community", "-e", "/usr/bin/echo", "-platform", "bogus"])).unwrap(),
+            (os(&["rex-community"]), Some(st(&["/usr/bin/echo", "-platform", "bogus"])))
         );
         assert_eq!(
-            split_cli_args(os(&["little-arms", "--screenshot=/tmp/x.png", "-e", "sh", "-c", "echo -e"])).unwrap(),
-            (os(&["little-arms", "--screenshot=/tmp/x.png"]), Some(st(&["sh", "-c", "echo -e"])))
+            split_cli_args(os(&["rex-community", "--screenshot=/tmp/x.png", "-e", "sh", "-c", "echo -e"])).unwrap(),
+            (os(&["rex-community", "--screenshot=/tmp/x.png"]), Some(st(&["sh", "-c", "echo -e"])))
         );
     }
 
     #[test]
     fn rejects_non_utf8_exec_args() {
         let bad = OsString::from_vec(b"file-\xff".to_vec());
-        let args = vec![OsString::from("little-arms"), OsString::from("-e"), OsString::from("echo"), bad];
+        let args = vec![OsString::from("rex-community"), OsString::from("-e"), OsString::from("echo"), bad];
         assert!(split_cli_args(args).is_err());
     }
 }

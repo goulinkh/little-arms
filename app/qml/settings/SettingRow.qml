@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // One settings row: title and description on the left, a control on the
 // right. Give it a schema row (`spec`) and it builds and wires the control
@@ -8,9 +8,9 @@ Item {
     id: row
     property var spec: null
     property string title: spec ? spec.title : ""
-    // Notification switches can't do anything without notify-send.
+    // Notification switches can't do anything without a D-Bus session.
     readonly property bool unavailable: !!spec && !!spec.needsNotifySend && !Notifier.available
-    property string desc: spec ? (spec.desc || "") + (unavailable ? " Needs notify-send from libnotify, which isn't installed." : "") : ""
+    property string desc: spec ? (spec.desc || "") + (unavailable ? " Needs a D-Bus session." : "") : ""
     property bool lit: false
     // A value the control won't save, and why, shown under the description.
     property string problem: ""

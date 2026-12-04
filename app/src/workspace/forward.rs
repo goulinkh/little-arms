@@ -319,6 +319,7 @@ fn spawn(program: &std::path::Path, server: &str, session: Option<&str>, target:
         });
     }
     cmd.spawn().map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound if rex_client::in_snap() => "forwarding needs the rex command, which the snap can't run".to_string(),
         std::io::ErrorKind::NotFound => "forwarding needs the rex command, and it isn't installed".to_string(),
         _ => format!("couldn't run rex: {e}"),
     })

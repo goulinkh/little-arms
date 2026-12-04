@@ -1,6 +1,6 @@
 # Design: looking like Rex on Linux
 
-Little Arms should look and feel like Rex, not like a GTK or KDE app, and pick up its colors, corner radius and motion from Omarchy. This doc is the visual spec we build against.
+Rex Community Client should look and feel like Rex, not like a GTK or KDE app, and pick up its colors, corner radius and motion from Omarchy. This doc is the visual spec we build against.
 
 It's based on three videos of Rex for Mac 0.1.0-preview builds:
 
@@ -8,7 +8,7 @@ It's based on three videos of Rex for Mac 0.1.0-preview builds:
 - [Rex vs Herdr: Which One Should You Actually Use?](https://www.youtube.com/watch?v=TJg1J9X_-Ps) (Drucial, vertical sidebar, split panes)
 - [Why I'm betting on Rex](https://www.youtube.com/watch?v=zZYWQRE-0xs) (reemus_dev, vertical sidebar with many sessions)
 
-Frames and crops live in `~/Work/little-arms-research/videos/`, outside the repo. We rebuild the look; we don't ship Rex's icons, SF Symbols, mascot or any other asset.
+Frames and crops live in `~/Work/rex-community-research/videos/`, outside the repo. We rebuild the look; we don't ship Rex's icons, SF Symbols, mascot or any other asset.
 
 ## The overall feel
 
@@ -83,11 +83,11 @@ Taken from full-resolution screenshots of Rex for Mac 0.1.0-preview.34 with its 
 | Palette, menus, session popover | `#1e2023`, 1pt `#4b4d4f` edge, palette 328pt wide and 80pt below the window top; search field `#353739` |
 | Selection and accent | `#3262c0` with white text |
 
-Little Arms reproduces these as mixes of the pane color toward the text color (see `derive_surfaces` in `app/src/theme.rs`), so any theme gets the same relationships.
+Rex Community Client reproduces these as mixes of the pane color toward the text color (see `derive_surfaces` in `app/src/theme.rs`), so any theme gets the same relationships.
 
 ## Omarchy tokens
 
-Little Arms reads the same sources as Omarchy's own shell (`~/omarchy/shell/Commons/Style.qml`) and refreshes them on every theme change and Hyprland config reload.
+Rex Community Client reads the same sources as Omarchy's own shell (`~/omarchy/shell/Commons/Style.qml`) and refreshes them on every theme change and Hyprland config reload.
 
 | Rex element | Omarchy source |
 | --- | --- |
@@ -102,7 +102,7 @@ Little Arms reads the same sources as Omarchy's own shell (`~/omarchy/shell/Comm
 | Font scale | `shell.toml` `[font] base-size` |
 | Reduce motion | Hyprland animations off, same as the shell's `reduceMotion` |
 
-Outside Omarchy, Little Arms falls back to its own built-in themes and a default radius close to Rex's.
+Outside Omarchy, Rex Community Client falls back to its own built-in themes and a default radius close to Rex's.
 
 ## Icons
 

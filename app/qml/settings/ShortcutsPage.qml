@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 import "../Actions.js" as Actions
 
 // Settings > Shortcuts: matches Rex for Mac's filter bar, categorized actions,

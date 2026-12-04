@@ -1,19 +1,29 @@
 #include "notifier.h"
 
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QFile>
 #include <QFontDatabase>
+#include <QGuiApplication>
 #include <QMetaObject>
 #include <QProcess>
 #include <QQmlEngine>
 #include <QStandardPaths>
-#include <QTimer>
+#include <QVariantMap>
 
 #include <algorithm>
 #include <cmath>
 #include <mutex>
+#include <utility>
 
 namespace {
+constexpr auto kNotifyService = "org.freedesktop.Notifications";
+constexpr auto kNotifyPath = "/org/freedesktop/Notifications";
+constexpr auto kNotifyInterface = "org.freedesktop.Notifications";
+
 // Terminal callbacks on the network thread post to the notifier. The mutex
 // spans the post and the destructor's reset, so a post never reaches a
 // notifier that's being destroyed (Qt drops events still queued for it).
@@ -23,25 +33,34 @@ Notifier *g_notifier = nullptr;
 
 Notifier::Notifier(QObject *parent) : QObject(parent)
 {
-    // However QML makes the singleton, terminals reach this one.
-    std::lock_guard lock(g_mutex);
-    if (!g_notifier)
-        g_notifier = this;
+    {
+        // However QML makes the singleton, terminals reach this one.
+        std::lock_guard lock(g_mutex);
+        if (!g_notifier)
+            g_notifier = this;
+    }
+
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    m_available = bus.isConnected();
+    if (m_available) {
+        const QString service = QString::fromLatin1(kNotifyService);
+        const QString path = QString::fromLatin1(kNotifyPath);
+        const QString iface = QString::fromLatin1(kNotifyInterface);
+        bus.connect(service, path, iface, QStringLiteral("ActivationToken"), this,
+                    SLOT(onActivationToken(uint,QString)));
+        bus.connect(service, path, iface, QStringLiteral("ActionInvoked"), this,
+                    SLOT(onActionInvoked(uint,QString)));
+        bus.connect(service, path, iface, QStringLiteral("NotificationClosed"), this,
+                    SLOT(onNotificationClosed(uint,uint)));
+        queryCapabilities();
+    }
 }
 
 Notifier::~Notifier()
 {
-    {
-        std::lock_guard lock(g_mutex);
-        if (g_notifier == this)
-            g_notifier = nullptr;
-    }
-    // Stop waiting on notifications still up; they stay on screen.
-    for (QProcess *proc : findChildren<QProcess *>()) {
-        proc->disconnect(this);
-        proc->kill();
-        proc->waitForFinished(100);
-    }
+    std::lock_guard lock(g_mutex);
+    if (g_notifier == this)
+        g_notifier = nullptr;
 }
 
 Notifier *Notifier::instance()
@@ -63,129 +82,193 @@ Notifier *Notifier::create(QQmlEngine *, QJSEngine *)
 
 bool Notifier::available() const
 {
-    static const bool found = !QStandardPaths::findExecutable(QStringLiteral("notify-send")).isEmpty();
-    return found;
+    return m_available;
 }
 
-void Notifier::send(const QString &title, const QString &body, const QString &sessionId, const QString &windowId)
+void Notifier::queryCapabilities()
 {
-    constexpr int kMaxWaiting = 6;
-    const QString key = sessionId + QLatin1Char('/') + windowId;
+    if (!m_available || m_capsQueryInFlight)
+        return;
+    m_capsQueryInFlight = true;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kNotifyService),
+        QString::fromLatin1(kNotifyPath),
+        QString::fromLatin1(kNotifyInterface),
+        QStringLiteral("GetCapabilities"));
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        m_capsQueryInFlight = false;
+        QDBusPendingReply<QStringList> reply = *watcher;
+        watcher->deleteLater();
+        if (!reply.isError()) {
+            m_capsKnown = true;
+            m_supportsActions = reply.value().contains(QStringLiteral("actions"));
+        }
+    });
+}
 
-    // Replace this tab's notification instead of stacking another, and stop
-    // waiting on the old one. Until the old one's id is known there's
-    // nothing to replace yet, so the newest waits for it.
-    QString replaceId;
-    if (auto it = m_pending.find(key); it != m_pending.end() && it->id.isEmpty()) {
-        const bool first = !it->next;
-        it->next = Next{title, body, sessionId, windowId};
-        // A notify-send that never prints its id mustn't hold the tab's
-        // notifications forever: after a few seconds, show the newest anyway.
-        if (first) {
-            QTimer::singleShot(3000, this, [this, key, proc = it->proc] {
-                auto it = m_pending.find(key);
-                if (it == m_pending.end() || it->proc != proc || !it->id.isEmpty() || !it->next)
+void Notifier::send(const QString &title, const QString &body, const QString &sessionId, const QString &windowId,
+                    const QString &blockId)
+{
+    if (!m_available)
+        return;
+    if (!m_capsKnown)
+        queryCapabilities();
+
+    const QString key = (!sessionId.isEmpty() || !windowId.isEmpty())
+        ? (sessionId + QLatin1Char('/') + windowId)
+        : (!blockId.isEmpty() ? blockId : QStringLiteral("system"));
+
+    // Replace this tab's notification instead of stacking another. If the
+    // previous Notify call hasn't returned its id yet, hold the newest until
+    // it does so it can replace in place.
+    Slot &slot = m_slots[key];
+    if (slot.inFlight) {
+        slot.next = Queued{title, body, sessionId, windowId, blockId};
+        return;
+    }
+    const uint replacesId = slot.id;
+    slot.inFlight = true;
+
+    // GNOME Shell uses desktop-entry to attribute the notification to this
+    // app and authorize activation.
+    QString desktopEntry = QGuiApplication::desktopFileName();
+    if (desktopEntry.endsWith(QLatin1String(".desktop")))
+        desktopEntry.chop(8);
+    if (desktopEntry.isEmpty())
+        desktopEntry = QStringLiteral("rex-community");
+
+    QVariantMap hints;
+    hints.insert(QStringLiteral("desktop-entry"), desktopEntry);
+
+    QStringList actions;
+    if (m_supportsActions)
+        actions << QStringLiteral("default") << QStringLiteral("Open");
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kNotifyService),
+        QString::fromLatin1(kNotifyPath),
+        QString::fromLatin1(kNotifyInterface),
+        QStringLiteral("Notify"));
+    // Snapd doesn't add a snap's icons to the host icon theme, so a snap
+    // names its icon by path.
+    QString icon = QStringLiteral("rex-community");
+    if (const QString snap = qEnvironmentVariable("SNAP"); !snap.isEmpty()) {
+        const QString path = snap + QStringLiteral("/usr/share/icons/hicolor/512x512/apps/rex-community.png");
+        if (QFile::exists(path))
+            icon = path;
+    }
+    msg << QStringLiteral("Rex Community Client")
+        << replacesId
+        << icon
+        << (title.isEmpty() ? QStringLiteral("Rex Community") : title)
+        << body
+        << actions
+        << hints
+        << qint32(-1);
+
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this, watcher, key, replacesId, sessionId, windowId, blockId] {
+                QDBusPendingReply<uint> reply = *watcher;
+                watcher->deleteLater();
+                auto slotIt = m_slots.find(key);
+                if (slotIt == m_slots.end())
                     return;
-                const Next next = *it->next;
-                // A helper that hasn't printed an id by now is stuck; stop it
-                // so stuck ones can't pile up.
-                stopHelper(it->proc);
-                m_pending.erase(it);
-                m_order.removeAll(key);
-                send(next.title, next.body, next.sessionId, next.windowId);
+                slotIt->inFlight = false;
+                if (reply.isError()) {
+                    slotIt->next.reset();
+                    if (slotIt->id == 0)
+                        m_slots.erase(slotIt);
+                    return;
+                }
+                const uint id = reply.value();
+                if (id == 0) {
+                    slotIt->next.reset();
+                    if (slotIt->id == 0)
+                        m_slots.erase(slotIt);
+                    return;
+                }
+                if (replacesId != 0 && replacesId != id) {
+                    m_pending.remove(replacesId);
+                    m_order.removeAll(replacesId);
+                }
+                slotIt->id = id;
+                m_pending.insert(id, Pending{key, sessionId, windowId, blockId, QString()});
+                m_order.removeAll(id);
+                m_order.append(id);
+                constexpr int kMaxTracked = 64;
+                while (m_order.size() > kMaxTracked) {
+                    const uint oldest = m_order.takeFirst();
+                    if (auto pIt = m_pending.find(oldest); pIt != m_pending.end()) {
+                        const QString oldKey = pIt->key;
+                        m_pending.erase(pIt);
+                        if (auto sIt = m_slots.find(oldKey);
+                            sIt != m_slots.end() && sIt->id == oldest && !sIt->inFlight)
+                            m_slots.erase(sIt);
+                    }
+                }
+                if (slotIt->next) {
+                    const Queued next = *slotIt->next;
+                    slotIt->next.reset();
+                    send(next.title, next.body, next.sessionId, next.windowId, next.blockId);
+                }
             });
-        }
-        return;
-    }
-    if (auto it = m_pending.find(key); it != m_pending.end()) {
-        replaceId = it->id;
-        stopHelper(it->proc);
-        m_pending.erase(it);
-        m_order.removeAll(key);
-    }
-    while (m_order.size() >= kMaxWaiting) {
-        const QString oldest = m_order.takeFirst();
-        stopHelper(m_pending.take(oldest).proc);
-    }
-
-    // --wait keeps notify-send running until the notification is clicked or
-    // dismissed; --print-id puts its id first, then the chosen action.
-    // Arguments go straight to the process (no shell), after `--` so a title
-    // can't read as a flag.
-    auto *proc = new QProcess(this);
-    QStringList args{QStringLiteral("--app-name=Rex"), QStringLiteral("--icon=rex"),
-                     QStringLiteral("--action=default=Open"), QStringLiteral("--print-id"), QStringLiteral("--wait")};
-    if (!replaceId.isEmpty())
-        args << QStringLiteral("--replace-id=") + replaceId;
-    args << QStringLiteral("--") << (title.isEmpty() ? QStringLiteral("Rex") : title) << body;
-    proc->setProgram(QStringLiteral("notify-send"));
-    proc->setArguments(args);
-    m_pending.insert(key, Pending{proc, QString(), std::nullopt});
-    m_order.append(key);
-
-    connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc, key] {
-        // The id arrives first, while the notification is still up.
-        auto it = m_pending.find(key);
-        if (it == m_pending.end() || it->proc != proc || !it->id.isEmpty() || !proc->canReadLine())
-            return;
-        it->id = QString::fromUtf8(proc->readLine()).trimmed();
-        if (it->next)
-            sendQueued(key);
-    });
-    auto finish = [this, proc, key] {
-        std::optional<Next> next;
-        if (auto it = m_pending.find(key); it != m_pending.end() && it->proc == proc) {
-            next = it->next;
-            m_pending.erase(it);
-            m_order.removeAll(key);
-        }
-        proc->deleteLater();
-        // It ended before its id came (or failed): show the held one fresh.
-        if (next)
-            send(next->title, next->body, next->sessionId, next->windowId);
-    };
-    connect(proc, &QProcess::finished, this, [this, proc, sessionId, windowId, finish](int, QProcess::ExitStatus) {
-        const QList<QByteArray> lines = proc->readAllStandardOutput().split('\n');
-        if (lines.contains("default"))
-            emit activated(sessionId, windowId);
-        finish();
-    });
-    connect(proc, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError e) {
-        if (e == QProcess::FailedToStart)
-            finish();
-    });
-    proc->start();
 }
 
-// kill() only asks; the helper is deleted once it has actually exited, so
-// Qt never destroys a running process.
-void Notifier::stopHelper(QObject *helper)
+void Notifier::activateWindow(QWindow *window, const QString &token)
 {
-    auto *proc = qobject_cast<QProcess *>(helper);
-    if (!proc)
+    if (!window)
         return;
-    proc->disconnect(this);
-    if (proc->state() == QProcess::NotRunning) {
-        proc->deleteLater();
-        return;
-    }
-    connect(proc, &QProcess::finished, proc, &QObject::deleteLater);
-    // One still starting may fail to start instead of finishing.
-    connect(proc, &QProcess::errorOccurred, proc, [proc](QProcess::ProcessError e) {
-        if (e == QProcess::FailedToStart)
-            proc->deleteLater();
-    });
-    proc->kill();
+    // On X11 a minimized window stays minimized on raise/requestActivate
+    // unless WindowMinimized is cleared; on Wayland the flag isn't kept.
+    if (window->windowStates() & Qt::WindowMinimized)
+        window->setWindowStates(window->windowStates() & ~Qt::WindowMinimized);
+    // Qt's Wayland xdg-shell plugin reads and clears XDG_ACTIVATION_TOKEN
+    // inside requestActivate() and passes it to xdg_activation_v1::activate.
+    if (!token.isEmpty())
+        qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+    window->raise();
+    window->requestActivate();
+    // Clean up on X11 or Wayland compositors without xdg_activation_v1 so
+    // the token doesn't linger in the environment.
+    if (!token.isEmpty())
+        qunsetenv("XDG_ACTIVATION_TOKEN");
 }
 
-void Notifier::sendQueued(const QString &key)
+void Notifier::onActivationToken(uint id, const QString &token)
 {
-    auto it = m_pending.find(key);
-    if (it == m_pending.end() || !it->next)
+    if (auto it = m_pending.find(id); it != m_pending.end())
+        it->activationToken = token;
+}
+
+void Notifier::onActionInvoked(uint id, const QString &actionKey)
+{
+    if (actionKey != QLatin1String("default"))
         return;
-    const Next next = *it->next;
-    it->next.reset();
-    send(next.title, next.body, next.sessionId, next.windowId);
+    auto it = m_pending.find(id);
+    if (it == m_pending.end())
+        return;
+    const QString sessionId = it->sessionId;
+    const QString windowId = it->windowId;
+    const QString blockId = it->blockId;
+    const QString token = std::exchange(it->activationToken, QString());
+    emit activated(sessionId, windowId, blockId, token);
+}
+
+void Notifier::onNotificationClosed(uint id, uint)
+{
+    auto it = m_pending.find(id);
+    if (it == m_pending.end())
+        return;
+    const QString key = it->key;
+    m_pending.erase(it);
+    m_order.removeAll(id);
+    if (auto sIt = m_slots.find(key); sIt != m_slots.end() && sIt->id == id) {
+        sIt->id = 0;
+        if (!sIt->inFlight && !sIt->next)
+            m_slots.erase(sIt);
+    }
 }
 
 void Notifier::playSound(const QString &kind, qreal volume)

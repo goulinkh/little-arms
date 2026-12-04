@@ -1,6 +1,6 @@
 pragma Singleton
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // Hosts and Tailscale for QML: the parsed host list, request/reply with
 // callbacks, and the Tailscale sign-in flow, shared by the sidebar, palette,
@@ -12,7 +12,7 @@ QtObject {
     readonly property var localHost: hosts.find(h => h.local) || null
     readonly property var remoteHosts: hosts.filter(h => !h.local)
     readonly property bool hasRemotes: remoteHosts.length > 0
-    readonly property string rexInstallUrl: "https://www.superlogical.com/rex/docs/installation"
+    readonly property string rexInstallUrl: "https://www.superlogical.com/rex/docs/linux/installation"
 
     // Built-in Tailscale on the local server, or null when it can't run it.
     // A call's own result shows until the next status event replaces it.
@@ -101,7 +101,7 @@ QtObject {
         const rest = (host.endpoints || []).slice(1).filter(e => e !== address);
         host.endpoints = [address].concat(rest);
         if (hostId) host.host_id = hostId;
-        if (!host.added_from) host.added_from = "Rex on " + (localHost ? localHost.label : "Linux");
+        if (!host.added_from) host.added_from = "Rex Community Client on " + (localHost ? localHost.label : "Linux");
         request("local", "hosts.put", { host: host }, cb);
     }
 

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import LittleArms
+import RexCommunity
 
 // Settings > Server: matches Rex for Mac's Server card, Remote Address card,
 // Server Version section, and Tailscale section.
@@ -113,7 +113,7 @@ Flickable {
                     mipmap: true
                     sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                     sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
-                    source: Qt.resolvedUrl("../../../packaging/icons/rex.png")
+                    source: Qt.resolvedUrl("../../../packaging/icons/rex-community.png")
                 }
                 Column {
                     id: serverMeta
@@ -213,7 +213,7 @@ Flickable {
             SettingRow {
                 visible: page.missingServer
                 title: "Install Rex"
-                desc: "Follow the Rex installation guide to install the local server, then click Retry."
+                desc: "In a terminal, run curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh, then rex server install, then click Retry."
                 SettingButton {
                     text: "Installation Guide"
                     icon: "external-link"

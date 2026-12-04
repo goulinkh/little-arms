@@ -25,6 +25,14 @@ fn local_socket_path_from(rex_server: Option<&str>, runtime_dir: Option<&str>) -
     PathBuf::from(runtime).join("rex/server.sock")
 }
 
+/// Whether we run inside a (strictly confined) snap. Such a snap can't run the
+/// host's `rex`, and `$XDG_RUNTIME_DIR` is its private
+/// `/run/user/$UID/snap.<name>`, so the local server is reached through the
+/// bridge socket `snap/local/rex-host-bridge` sets up there.
+pub fn in_snap() -> bool {
+    std::env::var_os("SNAP").is_some_and(|s| !s.is_empty())
+}
+
 /// Whether `REX_SERVER` points somewhere other than the default socket, in
 /// which case starting "the" personal server would start the wrong one.
 fn custom_server() -> bool {
@@ -104,6 +112,9 @@ pub async fn ensure_local_server() -> Result<PathBuf> {
     }
     if custom_server() {
         return Err(Error::Protocol(format!("no Rex server at {}", path.display())));
+    }
+    if in_snap() {
+        return Err(Error::LocalServerMissing);
     }
 
     let status = tokio::process::Command::new(local_rex_program())

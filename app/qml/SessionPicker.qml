@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic as C
 import QtQuick.Effects
-import LittleArms
+import RexCommunity
 import "Actions.js" as Actions
 
 // The session popover under the session button: filter or create, the

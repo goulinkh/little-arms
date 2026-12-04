@@ -147,7 +147,7 @@ fn client_info(label: &Label) -> ClientInfo {
     ClientInfo {
         kind: "app".into(),
         platform: "linux".into(),
-        name: "Little Arms".into(),
+        name: "Rex Community Client".into(),
         version: env!("CARGO_PKG_VERSION").into(),
         label: label.lock().unwrap().clone(),
     }
@@ -354,7 +354,7 @@ async fn connect(local: bool, endpoints: &[String], info: ClientInfo) -> rex_cli
         for e in endpoints {
             match Endpoint::parse(e) {
                 Ok(mut eps) => all.append(&mut eps),
-                Err(err) => eprintln!("little-arms: {e}: {err}"),
+                Err(err) => eprintln!("rex-community: {e}: {err}"),
             }
         }
         all
@@ -377,7 +377,7 @@ async fn connect(local: bool, endpoints: &[String], info: ClientInfo) -> rex_cli
             // Our client id, so we can tell which blocks we own. Carried
             // along with the bootstrap for `State::rebind`.
             if let Some(id) = welcome.client.as_ref().and_then(|c| c["id"].as_str()) {
-                boot["little_arms_client_id"] = id.into();
+                boot["rex_community_client_id"] = id.into();
             }
             let status = match boot.get("server_status").filter(|v| v.is_object()) {
                 Some(s) => s.clone(),
@@ -675,7 +675,7 @@ impl HostTask {
                 if let Some(st) = self.state.as_mut() {
                     if st.current != session {
                         if let Err(e) = st.switch_to(&session).await {
-                            eprintln!("little-arms: {e}");
+                            eprintln!("rex-community: {e}");
                         }
                     } else {
                         st.show_current().await;
@@ -694,7 +694,7 @@ impl HostTask {
                 self.token = token;
                 if let Some(st) = self.state.as_mut() {
                     if let Err(e) = st.new_session(label.as_deref()).await {
-                        eprintln!("little-arms: {e}");
+                        eprintln!("rex-community: {e}");
                     }
                     st.publish_view();
                 }
@@ -714,7 +714,7 @@ impl HostTask {
                 let Some(st) = self.state.as_mut() else { return };
                 let before = st.current.clone();
                 if let Err(e) = st.handle_command(cmd).await {
-                    eprintln!("little-arms: {e}");
+                    eprintln!("rex-community: {e}");
                 }
                 if st.current != before && !st.current.is_empty() {
                     self.switched = true;
@@ -734,7 +734,7 @@ impl HostTask {
             return;
         }
         if copy["bytes"].as_u64().unwrap_or(0) > MAX_COPY {
-            eprintln!("little-arms: not copying {} bytes a program sent to the clipboard", copy["bytes"]);
+            eprintln!("rex-community: not copying {} bytes a program sent to the clipboard", copy["bytes"]);
             return;
         }
         let (Some(st), Some(id)) = (self.state.as_ref(), copy["id"].as_u64()) else { return };
@@ -749,7 +749,7 @@ impl HostTask {
                           json!({"session_id": session, "block_id": block, "args": args}))
                     .await;
                 let Ok(part) = read else {
-                    eprintln!("little-arms: couldn't read a copied text: {}", read.unwrap_err());
+                    eprintln!("rex-community: couldn't read a copied text: {}", read.unwrap_err());
                     return;
                 };
                 let data = part["data"].as_str().unwrap_or_default();
@@ -779,7 +779,7 @@ impl HostTask {
         let link = Link::parse(&url);
         let scheme = super::forward::scheme_of(&url).unwrap_or_default();
         if scheme.is_empty() {
-            reply(String::new(), url, false, "Rex doesn't open links without a scheme".into());
+            reply(String::new(), url, false, "Rex Community Client doesn't open links without a scheme".into());
             return;
         }
         // A remote host's file is on that computer, not this one.
@@ -838,7 +838,7 @@ impl HostTask {
                     }
                 }
                 Err(e) => {
-                    eprintln!("little-arms: -e: {e}");
+                    eprintln!("rex-community: -e: {e}");
                     let cmd = launch.argv.first().map(String::as_str).unwrap_or_default();
                     self.launch_error = Some(format!("Couldn't run {cmd}: {e}"));
                 }
@@ -967,7 +967,7 @@ impl State {
         self.retries.clear();
         self.retry_pending.clear();
         self.owned.clear();
-        self.me = boot["little_arms_client_id"].as_str().unwrap_or_default().to_string();
+        self.me = boot["rex_community_client_id"].as_str().unwrap_or_default().to_string();
         // Titles and programs may have changed while we were away (a server
         // restart resumes programs), so look them up again.
         self.blocks.clear();
@@ -1627,7 +1627,7 @@ impl Hub {
                 Ok(list) => {
                     let _ = tx.send(HostMsg::HostList(list["hosts"].as_array().cloned().unwrap_or_default()));
                 }
-                Err(e) => eprintln!("little-arms: hosts.list: {e}"),
+                Err(e) => eprintln!("rex-community: hosts.list: {e}"),
             }
         });
     }
@@ -1744,6 +1744,8 @@ impl Hub {
         let status = match phase {
             Some(("online", _, _)) => "connected".to_string(),
             Some(("reconnecting", _, _)) => "reconnecting".to_string(),
+            // In the snap the server may well be installed; the bridge to it is what's missing.
+            Some(("offline", true, _)) if rex_client::in_snap() => "missing_bridge".to_string(),
             Some(("offline", true, _)) => "missing_server".to_string(),
             Some(("offline", false, e)) if !e.is_empty() => format!("error: {e}"),
             _ => "connecting".to_string(),

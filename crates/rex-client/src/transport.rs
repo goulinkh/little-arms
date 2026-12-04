@@ -340,9 +340,9 @@ impl Endpoint {
         if let Some(s) = socket {
             check_ssh_socket(s)?;
         }
-        let ssh = std::env::var("LITTLE_ARMS_SSH").unwrap_or_else(|_| "ssh".into());
+        let ssh = std::env::var("REX_COMMUNITY_SSH").unwrap_or_else(|_| "ssh".into());
         let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());
-        let control_dir = PathBuf::from(runtime).join("little-arms");
+        let control_dir = PathBuf::from(runtime).join("rex-community");
         let _ = std::fs::create_dir_all(&control_dir);
         let mut cmd = Command::new(ssh);
         let agent = ssh_agent_config().lock().unwrap().clone();

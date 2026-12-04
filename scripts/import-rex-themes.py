@@ -4,11 +4,10 @@ import json
 import sys
 from pathlib import Path
 
-SRC = Path(
-    sys.argv[1]
-    if len(sys.argv) > 1
-    else "/home/ryan/Work/little-arms-research/rex-dmg/extracted/Rex/Rex.app/Contents/Resources/SuperUI_SuperDesignTokens.bundle/Contents/Resources/themes.json"
-)
+if len(sys.argv) < 2:
+    sys.exit("usage: import-rex-themes.py /path/to/Rex.app/Contents/Resources/"
+             "SuperUI_SuperDesignTokens.bundle/Contents/Resources/themes.json")
+SRC = Path(sys.argv[1])
 DST = Path(__file__).resolve().parent.parent / "app" / "resources" / "themes.json"
 
 

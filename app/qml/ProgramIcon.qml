@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import LittleArms
+import RexCommunity
 import "Programs.js" as Programs
 
 // The program glyph for a tab or pane, drawn with Rex's own glyphs. In tabs

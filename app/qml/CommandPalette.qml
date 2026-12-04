@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Effects
-import LittleArms
+import RexCommunity
 import "Actions.js" as Actions
 
 // The command palette as Rex draws it: a narrow card near the top of the
@@ -34,6 +34,7 @@ Item {
         switch (when) {
         case "away": return Workspace.status === "reconnecting"
                           || Workspace.status === "missing_server"
+                          || Workspace.status === "missing_bridge"
                           || Workspace.status.indexOf("error") === 0;
         case "tailscale-off": return !!ts && ts.state === "disabled";
         case "tailscale-login": return !!ts && (ts.state === "disabled" || ts.state === "needs_login");

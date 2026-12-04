@@ -312,7 +312,7 @@ void TerminalCore::vtWrite(const char *data, size_t len)
 
 void TerminalCore::handleRexMessage(const QByteArray &json)
 {
-    static const bool debug = qEnvironmentVariableIsSet("LITTLE_ARMS_DEBUG");
+    static const bool debug = qEnvironmentVariableIsSet("REX_COMMUNITY_DEBUG");
     if (debug)
         qInfo("rex message: %s", json.constData());
     const QJsonObject msg = QJsonDocument::fromJson(json).object();

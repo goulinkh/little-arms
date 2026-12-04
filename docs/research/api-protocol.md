@@ -1,6 +1,6 @@
 # Rex server API and connection model: client implementer's reference
 
-For Little Arms, the native Linux desktop client. Written against **API revision 23** (live server:
+For Rex Community Client, the native Linux desktop client. Written against **API revision 23** (live server:
 `rex` 0.1.0-snapshot.2629, `server.status.api_revision = 23`, no `api_min_revision`, so it speaks 0..23).
 
 Already understood and **not re-documented here**: the control WebSocket (`GET /api/control`,
@@ -13,8 +13,8 @@ server llms.txt §"The Control Connection" and §"Data Connections" (lines 197�
 
 | Tag | Source |
 | --- | --- |
-| `[llms §X]` | `~/Work/little-arms-research/api/server-llms.txt` (served by the live server at `/llms.txt`), section X |
-| `[api.json]` | `~/Work/little-arms-research/api/api.json` (`GET /api/help`): `methods[].input_schema/output_schema` |
+| `[llms §X]` | `~/Work/rex-community-research/api/server-llms.txt` (served by the live server at `/llms.txt`), section X |
+| `[api.json]` | `~/Work/rex-community-research/api/api.json` (`GET /api/help`): `methods[].input_schema/output_schema` |
 | `[bcl]` | live `rex api call block_creator.list` (creator flavors, option schemas, block event schemas) |
 | `[cli]` | https://www.superlogical.com/rex/docs/reference/cli |
 | `[modes]` | https://www.superlogical.com/rex/docs/linux/server-modes |
@@ -407,7 +407,7 @@ and return the method's own result [llms §Calling Block Methods].
 
 ### 3.1 Connect and bootstrap
 
-1. Open control WS, hello with `api_revision: 23`, `client: {kind: "app", platform: "linux", name: "Little Arms", version, label?}` (hello < 512 B, uncompressed).
+1. Open control WS, hello with `api_revision: 23`, `client: {kind: "app", platform: "linux", name: "Rex Community Client", version, label?}` (hello < 512 B, uncompressed).
 2. First request: **`session.bootstrap`** [llms §session.bootstrap]
 
    Args: `event_scope` (req: `session`\|`all`), `preferred_session_id?`, `attach_session_ids?`
@@ -949,13 +949,13 @@ is undocumented; from the binaries [bin]:
    `~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex`;
    it also launches the `ssh-tunnel` helper ("Started SSH helper for … pid=") [bin].
 
-**Recommended for Little Arms** (simplest, no dependency on the local rex CLI):
+**Recommended for Rex Community Client** (simplest, no dependency on the local rex CLI):
 - One ssh process per WebSocket: `ssh -T -o BatchMode=yes [-p PORT] [-l USER] HOST 'rex __internal dial-stdio || ~/.local/bin/rex __internal dial-stdio'`
   (for `/SOCKET`, prepend `-S /SOCKET` to the rex args; unverified). Do the HTTP/1.1 WebSocket
   upgrade (`Host: localhost`, `Sec-WebSocket-Protocol: rex.control.v1` or the data subprotocol) on
   ssh's stdin/stdout. Use an app-owned `ControlMaster=auto`/`ControlPersist`/`ControlPath` so data
   connections don't re-authenticate.
-- Alternative (closer to the CLI): run `ssh -N -L $XDG_RUNTIME_DIR/little-arms/<host>.sock:<remote
+- Alternative (closer to the CLI): run `ssh -N -L $XDG_RUNTIME_DIR/rex-community/<host>.sock:<remote
   socket>` after discovering the remote socket from `rex __internal autostart-status` (its
   `listeners[primary].addresses[0]`), then treat it as a local Unix endpoint.
 - Detect "rex not installed" (exit 127) and offer `rex server install ssh://USER@HOST` [cli
@@ -1131,7 +1131,7 @@ Global options: `-S/--server`, `-C/--client`, `--autostart` (default true), `--t
   `client.perform`, `session.list`, `server.*` need none.
 - `session.create` doesn't attach; `session.destroy` detaches everyone.
 - One data connection per (client, block, data source): a second HELLO gets REJECT 0x02; use RESUME
-  to replace a dropped one. Two windows of Little Arms showing the same pane must share one stream
+  to replace a dropped one. Two windows of Rex Community Client showing the same pane must share one stream
   (or use two control connections = two clients).
 
 ### 6.6 Ownership and size semantics

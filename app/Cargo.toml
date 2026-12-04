@@ -1,6 +1,6 @@
 [package]
-name = "little-arms"
-description = "A native Linux desktop client for Rex"
+name = "rex-community"
+description = "Unofficial Linux client for Rex, until Superlogical ships an official one"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,13 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=Rex
+Name=Rex Community
 GenericName=Terminal Multiplexer
-Comment=Native Linux client for Rex
-Exec=little-arms %U
-Icon=rex
+Comment=Unofficial Linux client for Rex, until Superlogical ships an official one.
+Exec=rex-community %U
+Icon=rex-community
 Terminal=false
 Categories=System;TerminalEmulator;
 Keywords=rex;terminal;shell;multiplexer;tmux;ssh;
-StartupWMClass=little-arms
+StartupWMClass=rex-community
 StartupNotify=true
 X-TerminalArgExec=-e

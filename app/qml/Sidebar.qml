@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic as C
-import LittleArms
+import RexCommunity
 import "Actions.js" as Actions
 import "Programs.js" as Programs
 import "Activity.js" as Activity
@@ -124,19 +124,11 @@ Item {
         property var host: null
         property Item owner: null      // the sidebar; inline components can't see its id
         // The first host in the list sits at the top; the others get room
-        // and a divider above, so each machine reads as its own section.
+        // above, so each machine reads as its own section.
         property bool first: true
         readonly property real inset: first ? 0 : 14
         width: parent ? parent.width : 0
         height: 32 + inset
-        Rectangle {
-            visible: !hh.first
-            x: 12
-            y: 6
-            width: parent.width - 24
-            height: 1
-            color: Style.t.divider
-        }
         readonly property bool online: !!host && (host.local || host.state === "online")
         HoverHandler { id: hhHover }
         Icon {

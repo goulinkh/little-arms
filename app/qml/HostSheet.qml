@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Effects
-import LittleArms
+import RexCommunity
 
 // Add or edit a remote host: an address in any form `rex -S` takes, a name,
 // and a connection check before it's saved to the local server's host list.

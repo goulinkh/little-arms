@@ -1,11 +1,10 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/little-arms-lockup-dark.svg">
-  <img alt="Little Arms" src="docs/brand/little-arms-lockup-light.svg" width="320">
-</picture>
+# Rex Community Client
 
-A native Linux desktop client for [Rex](https://www.superlogical.com/rex/docs/), built with Qt 6 Quick, Rust, and `libghostty-vt` for Wayland and Omarchy.
+<img alt="Rex Community Client" src="packaging/icons/rex-community.png" width="96">
 
-> **Disclaimer:** Little Arms is an unofficial, independent project and is not affiliated with, endorsed by, or maintained by Superlogical or the official Rex project. Little Arms is **only a client** for Rex — it does not include or bundle the Rex server.
+Unofficial Linux client for [Rex](https://www.superlogical.com/rex/docs/), until Superlogical ships an official one. Built with Qt 6 Quick, Rust, and `libghostty-vt` for Wayland.
+
+> **Disclaimer:** Rex Community Client is an unofficial, independent project and is not affiliated with, endorsed by, or maintained by Superlogical or the official Rex project. It is **only a client** for Rex — it does not include or bundle the Rex server.
 
 ## Features
 
@@ -17,29 +16,60 @@ A native Linux desktop client for [Rex](https://www.superlogical.com/rex/docs/),
 
 ## Installing
 
-Little Arms is a client only and requires a Rex server (either installed locally or reachable on a remote host). The Rex server is not distributed in public package repositories — follow the [Rex installation guide](https://www.superlogical.com/rex/docs/installation) (account sign-in required) to install it.
+Rex Community Client is a client only and needs a Rex server, either on this machine or on a remote host.
 
-### Omarchy
+### Rex server
 
-Install `little-arms` from the Omarchy package repository:
+If `rex version` doesn't work yet, install Rex with Superlogical's script, from their [Linux installation guide](https://www.superlogical.com/rex/docs/linux/installation). On Ubuntu and Debian it adds their apt repository, so Rex updates with the rest of the system; it also handles Fedora, openSUSE, Arch and Alpine.
 
 ```sh
-sudo pacman -S little-arms
+curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh -s -- --dry-run   # optional: see what it will do
+curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh
+rex server install    # keep your personal server running, even when logged out; no sudo
+rex version
 ```
+
+Don't run `sudo apt install rex` before that: Ubuntu's own archive has an unrelated package called `rex`, a Perl deployment tool. The script pins Superlogical's package above it; `apt-cache policy rex` should show `pkgs.superlogical.com`.
+
+When the client can't find a server, it shows these same commands with a Copy button.
+
+### Snap
+
+Once published to the Snap Store, install Rex Community Client on Ubuntu or any Linux distribution with `snapd`:
+
+```sh
+sudo snap install rex-community
+```
+
+The snap is sandboxed and can't reach your local Rex server on its own. Install the [Rex server](#rex-server) first if you haven't, then run this once in a normal terminal so the snap can reach it:
+
+```sh
+sh /snap/rex-community/current/bin/rex-host-bridge
+```
+
+It adds a systemd user socket that forwards the snap's connections to the server. Remote servers work without it. A few features that need the host's `rex` command or your dotfiles aren't available in the snap: starting and stopping the server, port forwarding, agent integrations and Omarchy theme sync.
+
+To build the `.snap` package locally from this repository:
+
+```sh
+snapcraft pack
+sudo snap install ./rex-community_*.snap --dangerous
+```
+
+See [docs/snap.md](docs/snap.md) for what works in the snap, how the bridge works, and the release checklist.
 
 ### Arch Linux
 
-On standard Arch Linux (without the Omarchy repository), download the included [PKGBUILD](packaging/arch/PKGBUILD) and build/install it with `makepkg`:
+Download or use the included [PKGBUILD](packaging/arch/PKGBUILD) and build/install it with `makepkg`:
 
 ```sh
-mkdir -p /tmp/little-arms-pkg && cd /tmp/little-arms-pkg
-curl -fsSLO https://raw.githubusercontent.com/ryanrhughes/little-arms/main/packaging/arch/PKGBUILD
+cd packaging/arch
 makepkg -si
 ```
 
-### Other Linux distributions (build from source)
+### Build from source
 
-Little Arms targets Wayland and builds on any modern Linux distribution with Qt 6.9+ and Rust 1.90+.
+Rex Community Client targets Wayland and builds on any modern Linux distribution with Qt 6.9+ and Rust 1.90+.
 
 Dependencies:
 
@@ -48,37 +78,39 @@ Dependencies:
   - **Arch:** `qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools pkgconf`
   - **Fedora:** `qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtwayland-devel qt6-qtsvg-devel qt6-qtshadertools-devel pkgconf-pkg-config`
   - **Debian / Ubuntu:** `qt6-base-dev qt6-declarative-dev qt6-wayland-dev libqt6svg6-dev libqt6shadertools6-dev pkg-config`
-- System libraries: `fontconfig`, `libnotify`, `libxkbcommon`, `wayland` (plus their `-dev`/`-devel` headers on Fedora/Debian/Ubuntu)
+- System libraries: `fontconfig`, `libxkbcommon`, `wayland` (plus their `-dev`/`-devel` headers on Fedora/Debian/Ubuntu)
 - Zig 0.17+ (only required to build `libghostty-vt`)
 
 Clone the repo, build `libghostty-vt` once (downloaded from Ghostty's release archive and checked against pinned SHA-256 hashes), then build the app:
 
 ```sh
-git clone https://github.com/ryanrhughes/little-arms.git
+git clone https://github.com/goulinkh/little-arms.git
 cd little-arms
 scripts/build-libghostty-vt.sh
-cargo build --release -p little-arms
+cargo build --release -p rex-community
 ```
 
-Run it directly from `./target/release/little-arms`, or install the binary, desktop entry, and icon for your user:
+Run it directly from `./target/release/rex-community`, or install the binary, desktop entry, and icon for your user:
 
 ```sh
-install -Dm755 target/release/little-arms ~/.local/bin/little-arms
-install -Dm644 packaging/little-arms.desktop ~/.local/share/applications/little-arms.desktop
-install -Dm644 packaging/icons/little-arms.svg ~/.local/share/icons/hicolor/scalable/apps/little-arms.svg
+install -Dm755 target/release/rex-community ~/.local/bin/rex-community
+install -Dm644 packaging/rex-community.desktop ~/.local/share/applications/rex-community.desktop
+install -Dm644 packaging/icons/rex-community.png ~/.local/share/icons/hicolor/512x512/apps/rex-community.png
 ```
 
 To link against a prebuilt `libghostty-vt`, set `LIBGHOSTTY_VT_DIR` to a prefix containing `include/ghostty/vt.h` and `lib/libghostty-vt.a`.
 
 ## Running
 
-Little Arms connects to your local Rex server by default. You can also pass a server endpoint or launch a command directly:
+Rex Community Client connects to your local Rex server by default. You can also pass a server endpoint or launch a command directly:
 
 ```sh
-little-arms                                  # Connect to the default local Rex server
-little-arms -S /path/to/rex.sock             # Connect to a specific Rex socket or endpoint
-little-arms -e nvim                          # Open a command in a new pane
+rex-community                                # Connect to the default local Rex server
+rex-community -S /path/to/rex.sock           # Connect to a specific Rex socket or endpoint
+rex-community -e nvim                        # Open a command in a new pane
 ```
+
+Settings and custom themes live under `~/.config/rex-community/`.
 
 ## Keyboard Shortcuts
 
@@ -191,6 +223,10 @@ The leader key and the keys after it can be changed under **Leader** in **Settin
 | `P` / `N` | Previous / Next Session |
 | `?` | Command Palette |
 | `Ctrl+Space` | Send literal `Ctrl+Space` to terminal |
+
+## Credits
+
+Based on [Little Arms](https://github.com/ryanrhughes/little-arms) by Ryan Hughes (MIT).
 
 ## License
 

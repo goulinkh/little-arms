@@ -1,6 +1,6 @@
 pragma Singleton
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // Design tokens for every component: the theme (Omarchy or built-in/custom Rex
 // themes) plus corner, density, font, and motion rules.

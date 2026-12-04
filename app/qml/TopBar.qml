@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 import "Actions.js" as Actions
 import "Programs.js" as Programs
 import "Activity.js" as Activity

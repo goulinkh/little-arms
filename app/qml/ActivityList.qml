@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 import "Activity.js" as Activity
 
 // Rex's Activity view: every tab whose program reported a status, grouped by

@@ -129,7 +129,7 @@ fn builtin_themes() -> &'static [PaletteTheme] {
 }
 
 fn custom_themes_dir() -> Option<PathBuf> {
-    xdg_config_home().map(|d| d.join("little-arms").join("themes"))
+    xdg_config_home().map(|d| d.join("rex-community").join("themes"))
 }
 
 fn load_all_themes() -> Vec<PaletteTheme> {
@@ -618,7 +618,7 @@ fn import_theme_from_path(path: &std::path::Path) -> Result<PaletteTheme, String
     Ok(theme)
 }
 
-fn xdg_config_home() -> Option<PathBuf> {
+pub(crate) fn xdg_config_home() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(dir));
     }
@@ -872,7 +872,7 @@ fn ghostty_font_size_px(config_dir: &std::path::Path) -> Option<i64> {
 
 fn omarchy_current() -> Option<PathBuf> {
     // For tests: point at a copy of Omarchy's state instead of the real one.
-    if let Some(dir) = std::env::var_os("LITTLE_ARMS_OMARCHY_CURRENT") {
+    if let Some(dir) = std::env::var_os("REX_COMMUNITY_OMARCHY_CURRENT") {
         let dir = PathBuf::from(dir);
         return dir.is_dir().then_some(dir);
     }
@@ -1028,7 +1028,7 @@ fn normalized_copy(file: &std::path::Path, text: &str) -> Option<PathBuf> {
     use std::os::unix::fs::DirBuilderExt;
     static COPIES: AtomicU64 = AtomicU64::new(0);
     let n = COPIES.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("little-arms-theme-{}-{n}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rex-community-theme-{}-{n}", std::process::id()));
     std::fs::DirBuilder::new().mode(0o700).create(&dir).ok()?;
     let marker = file.parent().is_some_and(|p| p.join("light.mode").exists());
     let ok = std::fs::write(dir.join("colors.toml"), text).is_ok()
@@ -1249,8 +1249,8 @@ fn read_tokens() -> Value {
         obj.insert("reduceMotion".into(), (v == 0).into());
     }
 
-    // Overrides for screenshots and testing: LITTLE_ARMS_RADIUS=12 etc.
-    if let Some(v) = std::env::var("LITTLE_ARMS_RADIUS").ok().and_then(|v| v.parse::<i64>().ok()) {
+    // Overrides for screenshots and testing: REX_COMMUNITY_RADIUS=12 etc.
+    if let Some(v) = std::env::var("REX_COMMUNITY_RADIUS").ok().and_then(|v| v.parse::<i64>().ok()) {
         obj.insert("radius".into(), v.into());
     }
 
@@ -1805,10 +1805,10 @@ mod tests {
         }
         // `~//...` preserves `$HOME` instead of letting PathBuf::join treat `/...` as absolute,
         // and missing/empty `HOME` returns None without panicking.
-        let fake_home = std::ffi::OsStr::new("/tmp/little-arms-home");
+        let fake_home = std::ffi::OsStr::new("/tmp/rex-community-home");
         assert_eq!(
             resolve_ghostty_include_with_home(&dir, "~//configs/a", Some(fake_home)),
-            Some(PathBuf::from("/tmp/little-arms-home//configs/a"))
+            Some(PathBuf::from("/tmp/rex-community-home//configs/a"))
         );
         assert_eq!(resolve_ghostty_include_with_home(&dir, "~//configs/a", None), None);
         assert_eq!(resolve_ghostty_include_with_home(&dir, "~/configs/a", Some(std::ffi::OsStr::new(""))), None);

@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // An on/off switch: a capsule track that fills with the accent when on.
 Item {

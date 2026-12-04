@@ -514,6 +514,9 @@ impl qobject::Workspace {
                     };
                     (false, json!({"error": msg}).to_string())
                 }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound && rex_client::in_snap() => {
+                    (false, json!({"error": "The snap can't run rex. Stop the server with `rex server stop` in a terminal."}).to_string())
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                     (false, json!({"error": "Rex server (rex) is not installed."}).to_string())
                 }
@@ -715,7 +718,7 @@ pub fn shutdown(timeout: Duration) {
     hub::hang_up_all(Duration::from_millis(600));
     let _ = runtime.stop.send(());
     if runtime.done.recv_timeout(timeout).is_err() {
-        eprintln!("little-arms: network thread didn't stop in {timeout:?}");
+        eprintln!("rex-community: network thread didn't stop in {timeout:?}");
     }
 }
 
@@ -986,18 +989,18 @@ async fn run_stream(control: &Control, endpoint: &Endpoint, session: &str, block
     let ticket = match reply {
         Ok(r) => r["ticket"].as_str().unwrap_or_default().to_string(),
         Err(e) => {
-            eprintln!("little-arms: data.connect {block}: {e}");
+            eprintln!("rex-community: data.connect {block}: {e}");
             return false;
         }
     };
     let opened = tokio::time::timeout(rex_client::CALL_TIMEOUT, rex_client::open_terminal_stream(endpoint, &ticket)).await;
     match opened {
         Ok(Ok(mut stream)) => {
-            let debug = std::env::var_os("LITTLE_ARMS_DEBUG").is_some();
+            let debug = std::env::var_os("REX_COMMUNITY_DEBUG").is_some();
             terminal_ffi::begin(block, generation, stream.nonce);
             while let Some(chunk) = stream.chunks.recv().await {
                 if debug {
-                    eprintln!("little-arms: stream {block} +{} bytes", chunk.len());
+                    eprintln!("rex-community: stream {block} +{} bytes", chunk.len());
                 }
                 terminal_ffi::feed(block, generation, &chunk);
             }
@@ -1005,11 +1008,11 @@ async fn run_stream(control: &Control, endpoint: &Endpoint, session: &str, block
             true
         }
         Ok(Err(e)) => {
-            eprintln!("little-arms: stream {block}: {e}");
+            eprintln!("rex-community: stream {block}: {e}");
             false
         }
         Err(_) => {
-            eprintln!("little-arms: stream {block}: timed out opening");
+            eprintln!("rex-community: stream {block}: timed out opening");
             false
         }
     }
@@ -1189,8 +1192,8 @@ impl State {
             if self.blocks.remove(gone).is_some() {
                 self.dirty.blocks = true;
             }
-            if std::env::var_os("LITTLE_ARMS_DEBUG").is_some() {
-                eprintln!("little-arms: released {gone}");
+            if std::env::var_os("REX_COMMUNITY_DEBUG").is_some() {
+                eprintln!("rex-community: released {gone}");
             }
             self.opened.lock().unwrap().blocks.remove(gone);
             self.wanted.remove(gone);
@@ -1513,6 +1516,15 @@ impl State {
             Command::Claim(block) => self.reclaim(&block).await,
             Command::FocusBlock(block) => {
                 let s = session_of(self, &block);
+                if let Some((_, layer)) = self.views.get(&s).and_then(|v| layer_of(v, &block))
+                    && layer["kind"] != "tiled"
+                    && layer["state"] == "minimized"
+                {
+                    self.control.send(
+                        "session.set_layer_state",
+                        json!({"session_id": s, "layer_id": layer["layer_id"], "state": "normal"}),
+                    );
+                }
                 self.control.send("session.focus_block", json!({"session_id": s, "block_id": block}));
             }
             Command::FocusWindow(session, window) => {
@@ -1752,7 +1764,7 @@ impl State {
         let outcome = if Self::runs_action(&name, &args) {
             self.action(&name, args).await.map_err(|e| ("failed", e.to_string()))
         } else {
-            Err(("not_supported", format!("Rex has no action {name}")))
+            Err(("not_supported", format!("Rex Community Client has no action {name}")))
         };
         let reply = match outcome {
             Ok(()) => json!({"call_id": call_id, "result": null}),
@@ -1979,12 +1991,12 @@ impl State {
                                "anchor_block_id": anchor, "direction": "horizontal", "side": "after"})),
                         // Rex can only dock beside another block (move_block
                         // needs an anchor), so an empty layout stays empty.
-                        None => eprintln!("little-arms: pane.float: the tab has no tiled pane to dock beside"),
+                        None => eprintln!("rex-community: pane.float: the tab has no tiled pane to dock beside"),
                     },
                     // Floating the only tiled pane would strand it: nothing
                     // could put it back.
                     Some((_, layer)) if layer["blocks"].as_array().map_or(0, Vec::len) <= 1 => {
-                        eprintln!("little-arms: pane.float: not floating the tab's only tiled pane");
+                        eprintln!("rex-community: pane.float: not floating the tab's only tiled pane");
                     }
                     _ => send(
                         "session.float_block",

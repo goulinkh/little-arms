@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // A small capsule push button. `primary` fills it with the accent.
 Rectangle {

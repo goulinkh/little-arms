@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QElapsedTimer>
 #include <QFont>
 #include <QHash>
 #include <QQuickItem>
@@ -344,6 +345,23 @@ private:
     // Wheel lines and columns not yet a whole one.
     qreal m_wheelAccum = 0;
     qreal m_wheelAccumX = 0;
+    // Touchpad momentum, as GTK's scrolled windows have it: the recent
+    // vertical deltas (event time in ms, pixels down), and the glide that
+    // carries the scrollback on after the fingers lift.
+    struct WheelSample {
+        quint64 time;
+        qreal pixels;
+    };
+    std::vector<WheelSample> m_wheelHistory;
+    QTimer m_kinetic;
+    QElapsedTimer m_kineticClock;
+    qreal m_kineticVelocity = 0; // pixels a second down, at the start
+    qreal m_kineticTravelled = 0; // pixels covered so far
+    void startKinetic(quint64 endTime);
+    void kineticTick();
+    void stopKinetic();
+    qreal kineticVelocityNow() const;
+    bool scrollViewport(int lines);
     // Buttons whose press went to the program, so their release does too.
     Qt::MouseButtons m_reportedButtons;
     QPoint m_lastMouseCell{-1, -1};

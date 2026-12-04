@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import LittleArms
+import RexCommunity
 
 // Minimize, maximize/restore and close, drawn like the toolbar's own
 // buttons, for desktops that leave window chrome to the app (GNOME).

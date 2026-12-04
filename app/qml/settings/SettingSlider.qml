@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // A slider with its value to the left: a thin track filled with the accent
 // up to a round knob.

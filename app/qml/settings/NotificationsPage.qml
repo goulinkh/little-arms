@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // Settings > Notifications: matches Rex for Mac's In-App Notification 6-slot
 // position diagram, Program Activity toggles + Sound volume + Working/Blocked/
@@ -119,7 +119,7 @@ Flickable {
         // Program Activity
         SettingGroup {
             title: "Program Activity"
-            note: !Notifier.available ? "Desktop notifications need notify-send from libnotify." : ""
+            note: !Notifier.available ? "Desktop notifications need a D-Bus session." : ""
 
             SettingRow {
                 title: "Show activity in tabs"
@@ -131,7 +131,7 @@ Flickable {
             }
             SettingRow {
                 title: "Show system notifications"
-                desc: "Send a desktop notification when a program reports a status while Rex is in the background."
+                desc: "Send a desktop notification when a program reports a status while Rex Community Client is in the background."
                 SettingSwitch {
                     checked: Prefs.showsProgramActivityNotifications
                     enabled: Notifier.available

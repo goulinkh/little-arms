@@ -1,54 +1,25 @@
 # Brand
 
-The Little Arms logo is a close-up of a T. rex torso and its two little arms, in Rex's gradient. It's flat on purpose; no outlines, shading or gloss.
+The icon is Rexie, Rex's default app icon, recoloured so this client is easy to tell apart from Superlogical's. The bright tile is turned near-black, and the original rainbow only shows as a halo behind Rexie and a thin rim around the edge. Rexie's head, eye and mouth keep their colours.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/little-arms-lockup-dark.svg">
-  <img alt="Little Arms" src="brand/little-arms-lockup-light.svg" width="400">
-</picture>
+The artwork is Superlogical's. Keep the "unofficial, not affiliated with Superlogical" wording wherever the icon appears, in the app, the README and store listings.
+
+<img alt="App icon" src="../packaging/icons/rex-community.png" width="128">
 
 ## Files
 
-<img alt="App icon" src="../packaging/icons/little-arms.svg" width="128"> <img alt="Mark" src="../packaging/icons/little-arms-mark.svg" width="128">
-
 | File | Use it for |
 | --- | --- |
-| `packaging/icons/little-arms.svg` | The app icon. The dark tile is part of it. PKGBUILD installs it as the hicolor `little-arms` icon. |
-| `packaging/icons/little-arms-mark.svg` | The mark on its own, on a transparent background. Inside the app (welcome, About) and anywhere a tile would look out of place. |
-| `docs/brand/little-arms-lockup-dark.svg`, `-light.svg` | Mark and name side by side. `dark` goes on dark backgrounds, `light` on light ones. |
-| `docs/brand/little-arms-stacked-dark.svg`, `-light.svg` | Mark above the name, for welcome and About screens. |
-
-## Colour
-
-The gradient runs bottom-left to top-right.
-
-| Hex | Role |
-| --- | --- |
-| `#4fd4f8` | Cyan, gradient start |
-| `#a35cf6` | Violet |
-| `#e65ac0` | Pink |
-| `#ff7e3a` | Orange |
-| `#ffd84a` | Yellow, gradient end |
-| `#14111f` | App icon tile |
-| `#2a0b4a` | Claws |
-
-## Type
-
-The name is Adwaita Sans Bold with -0.02em tracking. The lockup files have the text converted to outlines, so they don't need the font installed. In the app, set headings in the system UI font in bold, the same way Rex does.
-
-## Rules
-
-- Keep it flat. No outlines, drop shadows or 3D shading.
-- Don't darken or desaturate the gradient; it goes muddy fast.
-- The gap line that separates the near arm from the chest is a cut-out, so it shows whatever is behind the mark. That's expected.
-- Every SVG here has to render the same in librsvg, resvg and QtSvg. Check with `magick compare -metric RMSE a.png b.png null:`; anything under 0.01 is fine.
+| `packaging/icons/rex-community.png` | The app icon at 512 px. Installed as the hicolor `rex-community` icon, used as the window icon and on the welcome, About and Server screens. |
+| `packaging/icons/rex-community-<size>.png` | The same icon at 16, 24, 32, 48, 64, 128 and 256 px for the hicolor sizes. |
 
 ## Rebuilding
 
-The app icon and mark are the source; edit them directly. The lockups are generated from the mark:
+The PNGs are generated; don't edit them by hand.
 
 ```sh
-uv run scripts/brand-lockups.py
+sh scripts/build-icons.sh             # downloads Rexie from the App Store, then builds
+sh scripts/build-icons.sh icon.png    # builds from a 1024 px copy you already have
 ```
 
-It needs resvg, ImageMagick and Adwaita Sans.
+It needs ImageMagick 7. The script explains each step: rounding the square store image into a tile, masking the tile by saturation, darkening it, then letting the original colours back through a halo behind the head, the rim and the face.

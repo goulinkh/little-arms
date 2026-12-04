@@ -63,11 +63,18 @@ impl qobject::Integrations {
         let qt = self.qt_thread();
         std::thread::spawn(move || {
             let mut error = String::new();
+            let cant_run = |e: std::io::Error| {
+                if e.kind() == std::io::ErrorKind::NotFound && rex_client::in_snap() {
+                    "The snap can't run rex. Manage agent integrations with `rex skill` in a terminal.".to_string()
+                } else {
+                    format!("couldn't run rex: {e}")
+                }
+            };
             if let Some(args) = change {
                 // Files only: never start a server just to change them.
                 match Command::new("rex").args(args).arg("--autostart=false").output() {
                     Ok(out) if !out.status.success() => error = String::from_utf8_lossy(&out.stderr).trim().to_string(),
-                    Err(e) => error = format!("couldn't run rex: {e}"),
+                    Err(e) => error = cant_run(e),
                     _ => {}
                 }
             }
@@ -81,7 +88,7 @@ impl qobject::Integrations {
                 }
                 Err(e) => {
                     if error.is_empty() {
-                        error = format!("couldn't run rex: {e}");
+                        error = cant_run(e);
                     }
                     String::new()
                 }

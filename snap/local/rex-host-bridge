@@ -1,0 +1,70 @@
+#!/bin/sh
+# Lets the Rex Community snap reach your local Rex server.
+#
+# The snap is strictly confined: it can't open $XDG_RUNTIME_DIR/rex/server.sock
+# or run the rex command. It can open sockets in its own runtime directory,
+# /run/user/$UID/snap.rex-community, so this installs a systemd user socket
+# there that forwards each connection to the server's socket. The server sees
+# the connection come from your own user, as it would from the rex command. If
+# the server is socket-activated (rex.socket), connecting starts it.
+#
+# Run it on the host, in a normal terminal, not inside the snap:
+#   sh /snap/rex-community/current/bin/rex-host-bridge
+# Undo it with:
+#   sh /snap/rex-community/current/bin/rex-host-bridge --remove
+set -eu
+
+unit=rex-community-bridge
+dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+
+if [ -n "${SNAP:-}" ]; then
+    echo "Run this in a normal terminal, not inside the snap." >&2
+    exit 1
+fi
+
+if [ "${1:-}" = "--remove" ]; then
+    systemctl --user disable --now "$unit.socket" "$unit.service" 2>/dev/null || true
+    rm -f "$dir/$unit.socket" "$dir/$unit.service"
+    systemctl --user daemon-reload
+    echo "Removed the Rex Community bridge."
+    exit 0
+fi
+
+proxyd=
+for p in /usr/lib/systemd/systemd-socket-proxyd /lib/systemd/systemd-socket-proxyd; do
+    if [ -x "$p" ]; then
+        proxyd=$p
+        break
+    fi
+done
+if [ -z "$proxyd" ]; then
+    echo "systemd-socket-proxyd isn't installed; it comes with systemd." >&2
+    exit 1
+fi
+
+mkdir -p "$dir"
+cat >"$dir/$unit.socket" <<EOF
+[Unit]
+Description=Socket that lets the Rex Community snap reach your Rex server
+
+[Socket]
+ListenStream=%t/snap.rex-community/rex/server.sock
+SocketMode=0600
+DirectoryMode=0700
+
+[Install]
+WantedBy=sockets.target
+EOF
+cat >"$dir/$unit.service" <<EOF
+[Unit]
+Description=Forward the Rex Community snap's connections to your Rex server
+Requires=$unit.socket
+After=$unit.socket
+
+[Service]
+ExecStart=$proxyd --exit-idle-time=5min %t/rex/server.sock
+EOF
+
+systemctl --user daemon-reload
+systemctl --user enable --now "$unit.socket"
+echo "Done. Retry in Rex Community."

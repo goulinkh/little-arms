@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // Settings > Remote Hosts: matches Rex for Mac's empty-state card, host list,
 // and SSH agent selector with live key status.

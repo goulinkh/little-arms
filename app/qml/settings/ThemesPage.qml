@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // Settings > Themes: Light Mode and Dark Mode horizontal swatch galleries
 // matching Rex for Mac (Merino Light/Dark + 39 built-in themes + custom
@@ -346,7 +346,7 @@ Flickable {
             title: "New " + (page.newThemeMode === "light" ? "Light" : "Dark") + " Theme"
             SettingRow {
                 title: "Theme name"
-                desc: "Clones the current " + page.newThemeMode + " theme into ~/.config/little-arms/themes/."
+                desc: "Clones the current " + page.newThemeMode + " theme into ~/.config/rex-community/themes/."
                 Row {
                     spacing: 6
                     Rectangle {

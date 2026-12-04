@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Effects
-import LittleArms
+import RexCommunity
 import "Actions.js" as Actions
 
 // The key-sequence hint after the leader: what each next key does.

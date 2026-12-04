@@ -1,17 +1,18 @@
-# Maintainer: Ryan Hughes
-pkgname=little-arms
+pkgname=rex-community
 pkgver=0.1.2
 pkgrel=1
-pkgdesc='Native Linux desktop client for Rex'
+pkgdesc='Unofficial Linux client for Rex, until Superlogical ships an official one'
 arch=('x86_64' 'aarch64')
-url='https://github.com/ryanrhughes/little-arms'
+url='https://github.com/goulinkh/little-arms'
+# GitHub names the extracted folder after the repository, not the package.
+_srcdir=little-arms
 license=('MIT')
 options=('!debug' '!lto')
-depends=('qt6-base>=6.9' 'qt6-declarative>=6.9' 'qt6-wayland' 'qt6-svg' 'fontconfig' 'libnotify'
+depends=('qt6-base>=6.9' 'qt6-declarative>=6.9' 'qt6-wayland' 'qt6-svg' 'fontconfig'
          'libxkbcommon' 'wayland' 'hicolor-icon-theme')
 optdepends=('rex: run a local Rex server'
             'openssh: connect to remote hosts over SSH')
-makedepends=('cargo' 'pkgconf' 'qt6-shadertools')
+makedepends=('cargo' 'lld' 'pkgconf' 'qt6-shadertools')
 # libghostty-vt is built from Ghostty's own release and linked in statically,
 # so the package doesn't need Ghostty installed. Keep the version and hashes
 # in step with scripts/build-libghostty-vt.sh, which applies the fixes in
@@ -33,26 +34,29 @@ sha256sums_x86_64=('3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9
 sha256sums_aarch64=('a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795')
 
 prepare() {
-  cd "$pkgname-$pkgver"
+  cd "$_srcdir-$pkgver"
   export RUSTUP_TOOLCHAIN=stable
   cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 }
 
 build() {
-  cd "$pkgname-$pkgver"
+  cd "$_srcdir-$pkgver"
   PATH="$srcdir/zig-$CARCH-linux-$_zig:$PATH" \
     ZIG_GLOBAL_CACHE_DIR="$srcdir/zig-cache" \
     LIBGHOSTTY_VT_SOURCES="$srcdir" \
     scripts/build-libghostty-vt.sh
   export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
-  cargo build --frozen --release -p little-arms
+  cargo build --frozen --release -p rex-community
 }
 
 package() {
-  cd "$pkgname-$pkgver"
-  install -Dm755 target/release/little-arms "$pkgdir/usr/bin/little-arms"
-  install -Dm644 packaging/little-arms.desktop "$pkgdir/usr/share/applications/little-arms.desktop"
-  install -Dm644 packaging/icons/little-arms.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/little-arms.svg"
+  cd "$_srcdir-$pkgver"
+  install -Dm755 target/release/rex-community "$pkgdir/usr/bin/rex-community"
+  install -Dm644 packaging/rex-community.desktop "$pkgdir/usr/share/applications/rex-community.desktop"
+  install -Dm644 packaging/icons/rex-community.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/rex-community.png"
+  for size in 16 24 32 48 64 128 256; do
+    install -Dm644 "packaging/icons/rex-community-$size.png" "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/rex-community.png"
+  done
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   # Licenses for libghostty-vt and the code it links, which are in the binary.
   cp -r third_party/libghostty-vt/share/licenses/libghostty-vt "$pkgdir/usr/share/licenses/$pkgname/"

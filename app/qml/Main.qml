@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Effects
-import LittleArms
+import RexCommunity
 import "Actions.js" as Actions
 import "SettingsSchema.js" as Schema
 import "Activity.js" as Activity
@@ -17,7 +17,7 @@ Window {
     // Drawing our own controls: ask for no decorations at all, server-side
     // ones included (KDE would otherwise add a title bar of its own).
     flags: Style.windowControls ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
-    title: sessionLabel ? sessionLabel + " · Rex" : "Rex"
+    title: sessionLabel ? sessionLabel + " · Rex Community" : "Rex Community"
     // Our own frame gets GNOME's rounded corners while the window floats:
     // the window turns transparent and windowFrame clips everything to a
     // rounded rectangle. Maximized and fullscreen windows stay square, and
@@ -510,15 +510,15 @@ Window {
             if (name === "session.new" && !args.host) args.host = hostKey;
             run(name, args);
         } else {
-            error = { code: "not_supported", message: "Rex has no action " + name };
+            error = { code: "not_supported", message: "Rex Community Client has no action " + name };
         }
         const reply = error ? { call_id: r.call_id, error: error } : { call_id: r.call_id, result: null };
         Workspace.callHost(hostKey, "client.reply", JSON.stringify(reply));
     }
 
-    // Desktop notifications: program status (OSC 7501) while Little Arms is
+    // Desktop notifications: program status (OSC 7501) while Rex Community Client is
     // in the background, and OSC 9 / OSC 777 from terminals. Clicking one
-    // opens its tab.
+    // raises the window, opens its tab, and focuses its pane.
     function tabOf(blockId) {
         for (const s of sessions)
             for (const w of s.windows || [])
@@ -526,10 +526,18 @@ Window {
                     return { session: s, window: w };
         return null;
     }
+    function windowExists(sessionId, windowId) {
+        for (const s of sessions) {
+            if (s.session_id !== sessionId) continue;
+            for (const w of s.windows || [])
+                if (w.window_id === windowId) return true;
+        }
+        return false;
+    }
     function notifyFor(blockId, title, body) {
         if (!Notifier.available) return;
         const tab = tabOf(blockId);
-        Notifier.send(title, body, tab ? tab.session.session_id : "", tab ? tab.window.window_id : "");
+        Notifier.send(title, body, tab ? tab.session.session_id : "", tab ? tab.window.window_id : "", blockId || "");
     }
     // Blocked or failed tabs you haven't looked at since they changed; the
     // eye shows a dot while there are any. Looking at a tab (it's the one on
@@ -607,7 +615,7 @@ Window {
             const e = { state: st, kind: c.record.kind || "",
                         progress: c.record.progress === undefined ? null : c.record.progress };
             const msg = c.record.msg || c.record.title || "";
-            notifyFor(c.blockId, title || "Rex", Activity.stateLabel(e) + (msg ? ": " + msg : ""));
+            notifyFor(c.blockId, title || "Rex Community", Activity.stateLabel(e) + (msg ? ": " + msg : ""));
         }
     }
 
@@ -623,13 +631,13 @@ Window {
             const err = ts.error || "";
             if (st !== root.lastTailscaleState) {
                 if (st === "needs_login" && Prefs.notifyTailscaleSignIn)
-                    Notifier.send("Tailscale sign-in required", "Open Settings > Server to finish signing in.", "", "");
+                    Notifier.send("Tailscale sign-in required", "Open Settings > Server to finish signing in.", "", "", "");
                 else if (st === "needs_machine_approval" && Prefs.notifyTailscaleApproval)
-                    Notifier.send("Tailscale device approval needed", "A tailnet administrator must approve this computer.", "", "");
+                    Notifier.send("Tailscale device approval needed", "A tailnet administrator must approve this computer.", "", "", "");
                 root.lastTailscaleState = st;
             }
             if (err && err !== root.lastTailscaleError && Prefs.notifyTailscaleFailures) {
-                Notifier.send("Tailscale error", err, "", "");
+                Notifier.send("Tailscale error", err, "", "", "");
             }
             root.lastTailscaleError = err;
         }
@@ -640,12 +648,36 @@ Window {
             if (!Prefs.allowsTerminalNotifications) return;
             // Not while you're looking at it.
             if (root.active && panes.hasBlock(blockId)) return;
-            notifyFor(blockId, title || Actions.displayTitle(root.blocks[blockId] || {}) || "Rex", body);
+            notifyFor(blockId, title || Actions.displayTitle(root.blocks[blockId] || {}) || "Rex Community", body);
         }
-        function onActivated(sessionId, windowId) {
-            if (sessionId && windowId) Nav.focusWindow(sessionId, windowId);
-            root.raise();
-            root.requestActivate();
+        function onActivated(sessionId, windowId, blockId, activationToken) {
+            Notifier.activateWindow(root, activationToken);
+            const liveTab = blockId ? root.tabOf(blockId) : null;
+            const targetSession = liveTab ? liveTab.session.session_id : sessionId;
+            const targetWindow = liveTab ? liveTab.window.window_id : windowId;
+            if (!targetSession || !targetWindow || !root.windowExists(targetSession, targetWindow))
+                return;
+            if (sessionPicker.visible) sessionPicker.close();
+            if (commandPalette.open) commandPalette.hide();
+            if (settingsWindow.open) settingsWindow.hide();
+            topBar.closeActivity();
+            const onTargetTab = targetSession === Workspace.sessionId && !!root.view
+                                && targetWindow === root.view.active_window_id;
+            if (!onTargetTab || root.switchPending) {
+                Nav.focusWindow(targetSession, targetWindow);
+                // Don't hand focus back to a sidebar field once the target tab lands.
+                if (root.pendingSwitch) root.pendingSwitch.restore = null;
+                if (liveTab && blockId) Workspace.focusBlock(blockId);
+                return;
+            }
+            if (liveTab && blockId) {
+                panes.requestFocus(blockId, true);
+                const card = panes.cardFor(blockId);
+                if (card) card.takeFocus();
+                else panes.forceActiveFocus();
+            } else {
+                panes.focusActive();
+            }
         }
     }
 
@@ -1108,6 +1140,18 @@ Window {
 
         readonly property bool isConnecting: Workspace.status === "connecting" || !Workspace.status
         readonly property bool isMissingServer: Workspace.status === "missing_server"
+        // Snap only: the snap can't open the server's socket, so a host-side
+        // bridge (snap/local/rex-host-bridge) forwards one into its runtime dir.
+        readonly property bool isMissingBridge: Workspace.status === "missing_bridge"
+        // Superlogical's Linux install steps: the script adds their apt (or dnf,
+        // pacman...) repository, and `rex server install` keeps a personal
+        // server running. Don't suggest `apt install rex`: Ubuntu's archive has
+        // an unrelated package by that name.
+        readonly property string installCommands: "curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh\nrex server install"
+        readonly property string setupCommands: isMissingBridge
+            ? "# If Rex isn’t installed yet:\n" + installCommands
+              + "\n# Then let the snap reach it:\nsh /snap/rex-community/current/bin/rex-host-bridge"
+            : installCommands
         readonly property string errorDetail: {
             const raw = Workspace.status || "";
             return raw.replace(/^error:\s*/, "").replace(/^(io|protocol|websocket):\s*/, "");
@@ -1127,7 +1171,7 @@ Window {
                 mipmap: true
                 sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
-                source: Qt.resolvedUrl("../../packaging/icons/rex.png")
+                source: Qt.resolvedUrl("../../packaging/icons/rex-community.png")
             }
 
             // Quiet connecting state.
@@ -1155,7 +1199,8 @@ Window {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: emptyState.isMissingServer ? "Rex server isn’t installed" : "Couldn’t reach the Rex server"
+                    text: emptyState.isMissingBridge ? "Connect the snap to your Rex server"
+                        : emptyState.isMissingServer ? "Rex server isn’t installed" : "Couldn’t reach the Rex server"
                     textFormat: Text.PlainText
                     color: Style.t.text
                     font.family: Style.uiFont
@@ -1168,8 +1213,10 @@ Window {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: emptyState.isMissingServer
-                        ? "Rex needs a Rex server to run and persist your terminal sessions. Follow the Rex installation guide to set it up, then retry."
+                    text: emptyState.isMissingBridge
+                        ? "The snap is sandboxed, so it can’t reach your Rex server’s socket or start the server itself. Run these in a normal terminal (outside the snap), then retry. The last command adds a small systemd user socket that forwards to the server."
+                        : emptyState.isMissingServer
+                        ? "Rex Community Client is a client only and needs a Rex server to run and keep your terminal sessions. Install it with Superlogical’s script and keep a personal server running, then retry."
                         : (emptyState.errorDetail || "Check that the Rex server is running and try again.")
                     textFormat: Text.PlainText
                     color: Style.t.textSecondary
@@ -1179,21 +1226,49 @@ Window {
                     renderType: Text.NativeRendering
                 }
 
+                Rectangle {
+                    visible: emptyState.isMissingServer || emptyState.isMissingBridge
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(parent.width, setupText.implicitWidth + 24)
+                    height: setupText.implicitHeight + 16
+                    radius: Style.radius
+                    color: Style.t.field
+                    TextEdit {
+                        id: setupText
+                        anchors.centerIn: parent
+                        width: Math.min(implicitWidth, parent.parent.width - 24)
+                        text: emptyState.setupCommands
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        readOnly: true
+                        selectByMouse: true
+                        color: Style.t.text
+                        font.family: Style.monoFont
+                        font.pixelSize: 12
+                    }
+                }
+
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: 8
 
                     SettingButton {
-                        visible: emptyState.isMissingServer
-                        text: "Install Rex"
-                        icon: "external-link"
+                        visible: emptyState.isMissingServer || emptyState.isMissingBridge
+                        text: "Copy Commands"
+                        icon: "copy"
                         primary: true
+                        onClicked: clipboardProbe.copyText(emptyState.setupCommands)
+                    }
+                    SettingButton {
+                        visible: emptyState.isMissingServer || emptyState.isMissingBridge
+                        text: "Install Guide"
+                        icon: "external-link"
                         onClicked: Qt.openUrlExternally(Remote.rexInstallUrl)
                     }
                     SettingButton {
                         text: "Retry"
                         icon: "refresh-cw"
-                        primary: !emptyState.isMissingServer
+                        primary: !emptyState.isMissingServer && !emptyState.isMissingBridge
                         onClicked: Workspace.retryHost(Workspace.hostKey || "local")
                     }
                     SettingButton {
@@ -1204,7 +1279,7 @@ Window {
                 }
 
                 Text {
-                    visible: emptyState.isMissingServer
+                    visible: emptyState.isMissingServer || emptyState.isMissingBridge
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
@@ -1215,6 +1290,19 @@ Window {
                     font.pixelSize: 11
                     renderType: Text.NativeRendering
                 }
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: "Unofficial Linux client for Rex, until Superlogical ships an official one. Not affiliated with or endorsed by Superlogical; client only, no Rex server bundled."
+                textFormat: Text.PlainText
+                color: Style.t.textTertiary
+                font.family: Style.uiFont
+                font.pixelSize: 11
+                lineHeight: 1.3
+                renderType: Text.NativeRendering
             }
         }
     }
@@ -1351,7 +1439,7 @@ Window {
         onClosed: root.refocus()
     }
 
-    // Shown when `little-arms -e <cmd>` fails to start so a graphical launch
+    // Shown when `rex-community -e <cmd>` fails to start so a graphical launch
     // makes the error visible instead of dropping keyboard focus into an
     // unrelated existing shell.
     Item {
@@ -1494,11 +1582,11 @@ Window {
         onTriggered: {
             const ok = root.contentItem.grabToImage(result => {
                 const saved = result.saveToFile(path);
-                console.log("little-arms: screenshot " + (saved ? "saved to " : "couldn't be saved to ") + path);
+                console.log("rex-community: screenshot " + (saved ? "saved to " : "couldn't be saved to ") + path);
                 Qt.exit(saved ? 0 : 1);
             });
             if (!ok) {
-                console.log("little-arms: couldn't grab the window for a screenshot");
+                console.log("rex-community: couldn't grab the window for a screenshot");
                 Qt.exit(1);
             }
         }

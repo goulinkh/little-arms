@@ -1,6 +1,6 @@
 pragma Singleton
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // Moving to another tab or session. Every way of doing it comes through
 // here, so the window can hold the keyboard until the new tab shows:

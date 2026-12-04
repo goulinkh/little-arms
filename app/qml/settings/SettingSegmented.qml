@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // A segmented control in Rex's tab-strip style: one capsule, the chosen
 // segment raised with a lighter fill and rim.

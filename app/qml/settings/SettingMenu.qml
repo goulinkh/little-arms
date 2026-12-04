@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // A pop-up button: shows the current choice, opens a menu of the others.
 Rectangle {

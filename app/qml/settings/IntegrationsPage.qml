@@ -1,5 +1,5 @@
 import QtQuick
-import LittleArms
+import RexCommunity
 
 // Settings > Integrations: matches Rex for Mac's Coding Agents icon strip,
 // setup toggle, per-agent detection badges, and Agent Behavior card.

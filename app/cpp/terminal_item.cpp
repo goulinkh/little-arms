@@ -564,6 +564,10 @@ TerminalItem::TerminalItem(QQuickItem *parent)
     // Ghostty's suggested pace: a row about every 15ms while held past an edge.
     m_autoscroll.setInterval(15);
     connect(&m_autoscroll, &QTimer::timeout, this, &TerminalItem::selectAutoscroll);
+    // The touchpad glide, stepped about every frame at 120Hz.
+    m_kinetic.setInterval(8);
+    m_kinetic.setTimerType(Qt::PreciseTimer);
+    connect(&m_kinetic, &QTimer::timeout, this, &TerminalItem::kineticTick);
     m_focusReport.setSingleShot(true);
     m_focusReport.setInterval(0);
     connect(&m_focusReport, &QTimer::timeout, this, &TerminalItem::reportFocus);
@@ -591,6 +595,8 @@ TerminalItem::~TerminalItem()
 void TerminalItem::releaseCore()
 {
     m_autoscroll.stop();
+    stopKinetic();
+    m_wheelHistory.clear();
     m_selectDrag = SelectDrag::None;
     if (m_core) {
         {
@@ -953,6 +959,7 @@ void TerminalItem::userInput()
 
 void TerminalItem::scrollToBottom()
 {
+    stopKinetic();
     if (!m_core) return;
     {
         std::lock_guard lock(m_core->mutex);
@@ -968,6 +975,7 @@ void TerminalItem::scrollToBottom()
 
 void TerminalItem::scrollPages(int pages)
 {
+    stopKinetic();
     if (!m_core || pages == 0) return;
     const int step = std::max(1, m_rows > 1 ? m_rows - 1 : 20);
     {
@@ -1780,7 +1788,7 @@ QRectF TerminalItem::imCursorRect() const
 
 static bool debugInput()
 {
-    static const bool on = qEnvironmentVariableIsSet("LITTLE_ARMS_DEBUG");
+    static const bool on = qEnvironmentVariableIsSet("REX_COMMUNITY_DEBUG");
     return on;
 }
 
@@ -2083,10 +2091,34 @@ QVariant TerminalItem::inputMethodQuery(Qt::InputMethodQuery query) const
     }
 }
 
+// Touchpads scroll as GTK's scrolled windows do, so the terminal keeps
+// pace with the other apps on the desktop: 2.5 pixels for each one the
+// fingers move (GTK's MAGIC_SCROLL_FACTOR), and a glide after they lift
+// whose speed comes from the last 150ms of movement and decays with a
+// friction of 4. A flick during a glide adds to it, as in GTK.
+static constexpr qreal kTouchpadScale = 2.5;
+static constexpr quint64 kVelocityWindowMs = 150;
+// Fingers that rested this long before lifting leave no momentum.
+static constexpr quint64 kRestMs = 100;
+static constexpr qreal kFriction = 4.0;
+static constexpr qreal kAccumulationFloor = 0.33;
+static constexpr qreal kAccumulationCeil = 1.0;
+static constexpr qreal kAccumulationMax = 6.0;
+
 void TerminalItem::wheelEvent(QWheelEvent *event)
 {
     if (!m_core) return;
     emit scrolled();
+    const Qt::ScrollPhase phase = event->phase();
+    if (phase == Qt::ScrollBegin) {
+        // Fingers on the touchpad stop the glide; its speed is kept for a
+        // flick that adds to it.
+        m_kinetic.stop();
+        m_wheelHistory.clear();
+    } else if (phase == Qt::NoScrollPhase) {
+        // A mouse wheel, or a device that never says when it stops.
+        stopKinetic();
+    }
     bool tracking = false;
     // Alternate scroll (mode 1007, on by default): in the alternate screen,
     // with no mouse reporting, the wheel sends cursor keys, as in Ghostty.
@@ -2110,14 +2142,36 @@ void TerminalItem::wheelEvent(QWheelEvent *event)
         }
     }
 
+    if (phase == Qt::ScrollEnd) {
+        // Only the scrollback glides: a program tracking the mouse, or
+        // reading the wheel as cursor keys, gets no input after the
+        // fingers lift.
+        if (!tracking && !alternateScroll)
+            startKinetic(event->timestamp());
+        else
+            stopKinetic();
+        event->accept();
+        return;
+    }
+
     // Lines and columns to scroll, down and right positive: notched wheels
     // report 120 per notch, touchpads pixels. A notch is three lines, or
     // one column, as in Ghostty.
     qreal lines = 0;
     qreal cols = 0;
     if (!event->pixelDelta().isNull()) {
-        lines = -event->pixelDelta().y() / m_cellHeight;
-        cols = -event->pixelDelta().x() / m_cellWidth;
+        const qreal down = -event->pixelDelta().y() * kTouchpadScale;
+        lines = down / m_cellHeight;
+        cols = -event->pixelDelta().x() * kTouchpadScale / m_cellWidth;
+        if (phase == Qt::ScrollUpdate && down != 0) {
+            const quint64 now = event->timestamp();
+            m_wheelHistory.erase(std::remove_if(m_wheelHistory.begin(), m_wheelHistory.end(),
+                                                [now](const WheelSample &s) {
+                                                    return s.time + kVelocityWindowMs < now || s.time > now;
+                                                }),
+                                 m_wheelHistory.end());
+            m_wheelHistory.push_back({now, down});
+        }
     } else {
         lines = -event->angleDelta().y() / 120.0 * 3;
         cols = -event->angleDelta().x() / 120.0;
@@ -2168,20 +2222,105 @@ void TerminalItem::wheelEvent(QWheelEvent *event)
             emit paneText(seq.repeated(std::abs(dy)));
         }
     } else if (dy) {
-        {
-            std::lock_guard lock(m_core->mutex);
-            if (m_core->terminal) {
-                GhosttyTerminalScrollViewport delta{};
-                delta.tag = GHOSTTY_TERMINAL_SCROLL_VIEWPORT_DELTA;
-                delta.value.delta = dy;
-                ghostty_terminal_scroll_viewport(m_core->terminal, delta);
-            }
-        }
-        // A different line is under the pointer now.
-        updateHoverLink();
+        scrollViewport(dy);
     }
     update();
     event->accept();
+}
+
+// Moves the scrollback by whole lines, down positive. False when it was
+// already at that end and didn't move.
+bool TerminalItem::scrollViewport(int lines)
+{
+    if (!m_core || lines == 0)
+        return false;
+    bool moved = false;
+    {
+        std::lock_guard lock(m_core->mutex);
+        if (GhosttyTerminal t = m_core->terminal) {
+            GhosttyTerminalScrollbar before{};
+            const bool known = ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SCROLLBAR, &before) == GHOSTTY_SUCCESS;
+            GhosttyTerminalScrollViewport delta{};
+            delta.tag = GHOSTTY_TERMINAL_SCROLL_VIEWPORT_DELTA;
+            delta.value.delta = lines;
+            ghostty_terminal_scroll_viewport(t, delta);
+            GhosttyTerminalScrollbar after{};
+            moved = !known || ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SCROLLBAR, &after) != GHOSTTY_SUCCESS
+                || after.offset != before.offset;
+        }
+    }
+    if (moved) {
+        // A different line is under the pointer now.
+        updateHoverLink();
+        update();
+    }
+    return moved;
+}
+
+// The glide's speed now, had it kept going: pixels a second down.
+qreal TerminalItem::kineticVelocityNow() const
+{
+    if (m_kineticVelocity == 0 || !m_kineticClock.isValid())
+        return 0;
+    return m_kineticVelocity * std::exp(-kFriction * m_kineticClock.nsecsElapsed() / 1e9);
+}
+
+// The fingers lifted at `endTime`: glide on at the speed they had.
+void TerminalItem::startKinetic(quint64 endTime)
+{
+    qreal velocity = 0;
+    if (m_wheelHistory.size() >= 2 && m_wheelHistory.back().time + kRestMs >= endTime) {
+        // As GTK measures it: everything in the window over its span.
+        qreal pixels = 0;
+        for (const WheelSample &s : m_wheelHistory)
+            pixels += s.pixels;
+        const quint64 span = m_wheelHistory.back().time - m_wheelHistory.front().time;
+        if (span > 0)
+            velocity = pixels * 1000.0 / span;
+    }
+    m_wheelHistory.clear();
+    // A flick the same way as a glide still going adds to it, more the
+    // closer it comes to the glide's speed.
+    const qreal last = kineticVelocityNow();
+    if (std::abs(last) > 1 && (velocity >= 0) == (last >= 0)
+        && std::abs(velocity) >= std::abs(last) * kAccumulationFloor) {
+        const qreal low = last * kAccumulationFloor;
+        const qreal high = last * kAccumulationCeil;
+        velocity += last * std::min((velocity - low) / (high - low), kAccumulationMax);
+    }
+    stopKinetic();
+    // Not worth starting if it would stop short of half a line.
+    if (std::abs(velocity) / kFriction < m_cellHeight / 2)
+        return;
+    m_kineticVelocity = velocity;
+    m_kineticTravelled = 0;
+    m_kineticClock.start();
+    m_kinetic.start();
+}
+
+void TerminalItem::kineticTick()
+{
+    const qreal decay = std::exp(-kFriction * m_kineticClock.nsecsElapsed() / 1e9);
+    const qreal position = m_kineticVelocity / kFriction * (1 - decay);
+    m_wheelAccum += (position - m_kineticTravelled) / m_cellHeight;
+    m_kineticTravelled = position;
+    const int dy = int(m_wheelAccum);
+    m_wheelAccum -= dy;
+    // At the top or bottom of the scrollback, the glide is spent.
+    if (dy && !scrollViewport(dy)) {
+        stopKinetic();
+        return;
+    }
+    // Less than half a line left to go.
+    if (std::abs(m_kineticVelocity * decay) / kFriction < m_cellHeight / 2)
+        m_kinetic.stop();
+}
+
+void TerminalItem::stopKinetic()
+{
+    m_kinetic.stop();
+    m_kineticVelocity = 0;
+    m_kineticClock.invalidate();
 }
 
 int TerminalItem::mouseMode() const
@@ -2504,6 +2643,8 @@ void TerminalItem::selectRelease(QPointF pos, bool inside)
 
 void TerminalItem::mousePressEvent(QMouseEvent *event)
 {
+    // A click stops the scrollback gliding, as it does a scrolled window.
+    stopKinetic();
     forceActiveFocus(Qt::MouseFocusReason);
     emit pressed();
     // A reported button that isn't held anymore, or is being pressed again,

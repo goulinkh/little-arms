@@ -1,0 +1,253 @@
+name: rex-community
+title: Rex Community Client
+base: core26
+adopt-info: rex-community
+summary: Unofficial Linux client for Rex, until Superlogical ships an official one.
+description: |
+  Unofficial Linux client for Rex, until Superlogical ships an official one.
+  Built with Qt 6 Quick, Rust, and libghostty-vt for Wayland (with X11 fallback).
+
+  Disclaimer: Rex Community Client is an unofficial, independent project and is
+  not affiliated with, endorsed by, or maintained by Superlogical or the official
+  Rex project. It is only a client for Rex — it does not include or bundle the
+  Rex server, which must be installed separately on this machine or a remote host.
+
+  To use a Rex server on this machine, install it with Superlogical's script
+  (https://www.superlogical.com/rex/docs/linux/installation), then run
+  `sh /snap/rex-community/current/bin/rex-host-bridge` once so the sandboxed
+  snap can reach it. The app shows these steps when it can't find a server.
+
+  Features:
+  - Local and remote (ssh://, http://, https://, Tailscale) Rex servers
+  - Terminal rendering backed by statically linked libghostty-vt
+  - Tiled splits, floating windows, pane zoom, and activity tracking
+  - Omarchy theme sync, built-in themes, and Ghostty/iTerm theme import
+  - Command Palette, interactive Settings, and customizable shortcuts
+
+
+license: MIT
+website: https://github.com/goulinkh/little-arms
+source-code: https://github.com/goulinkh/little-arms
+issues: https://github.com/goulinkh/little-arms/issues
+contact: https://github.com/goulinkh/little-arms/issues
+icon: packaging/icons/rex-community.png
+
+grade: stable
+# Strict, with only interfaces the store grants without review. The snap can't
+# run the host's rex or open its socket, so it reaches the local server through
+# a bridge socket that snap/local/rex-host-bridge sets up on the host. See
+# docs/snap.md for what works and what doesn't.
+confinement: strict
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  rex-community:
+    command: usr/bin/rex-community-launch
+    desktop: usr/share/applications/rex-community.desktop
+    # Mesa and GPU drivers come from the mesa-2604 snap.
+    extensions: [gpu]
+    environment:
+      # libproxy looks for its backend under /usr/lib/<triplet>/libproxy, outside the snap.
+      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libproxy
+    plugs:
+      - audio-playback
+      - desktop
+      - desktop-legacy
+      - home
+      - network
+      - wayland
+      - x11
+      - icon-themes
+      # Not connected automatically; `snap connect rex-community:ssh-keys`
+      # lets the bundled ssh read ~/.ssh for ssh:// servers.
+      - ssh-keys
+
+# The snap can't see the host's /usr/share/icons, so without these Qt finds no
+# cursor theme and draws its tiny built-in cursors. The store connects this
+# automatically.
+plugs:
+  icon-themes:
+    interface: content
+    target: $SNAP/data-dir/icons
+    default-provider: gtk-common-themes
+
+parts:
+  # libghostty-vt 1.0.2 requires Zig 0.17+, newer than Ubuntu 26.04's zig
+  # package (zig0.14). Keep version and SHA-256 hashes in step with
+  # packaging/arch/PKGBUILD. Build-only: excluded from the final snap.
+  zig:
+    plugin: nil
+    build-packages:
+      - ca-certificates
+      - curl
+      - xz-utils
+    override-build: |
+      set -eu
+      zig_version=0.17.1
+      case "$CRAFT_ARCH_BUILD_FOR" in
+        amd64)
+          zig_arch=x86_64
+          zig_sha256=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+          ;;
+        arm64)
+          zig_arch=aarch64
+          zig_sha256=a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795
+          ;;
+        *)
+          echo "Unsupported snap architecture: $CRAFT_ARCH_BUILD_FOR" >&2
+          exit 1
+          ;;
+      esac
+      tarball="zig-${zig_arch}-linux-${zig_version}.tar.xz"
+      curl -fL --proto '=https' -o "$tarball" "https://ziglang.org/download/${zig_version}/${tarball}"
+      printf '%s  %s\n' "$zig_sha256" "$tarball" | sha256sum -c -
+      mkdir -p "$CRAFT_PART_INSTALL/opt/zig"
+      tar -xJf "$tarball" --strip-components=1 -C "$CRAFT_PART_INSTALL/opt/zig"
+    prime:
+      - -*
+
+  rex-community:
+    after: [zig]
+    plugin: nil
+    source: .
+    # core26 (Ubuntu 26.04) provides Qt 6.10.2 (>= 6.9) and Rust 1.93.1 (>= 1.90)
+    # directly in the archive.
+    build-packages:
+      - build-essential
+      - ca-certificates
+      - cargo
+      - curl
+      - libfontconfig1-dev
+      - libwayland-dev
+      - libxkbcommon-dev
+      # qt-build-utils links with lld; GNU ld.bfd trips over the Qt library order.
+      - lld
+      - patch
+      - pkg-config
+      - qt6-base-dev
+      - qt6-declarative-dev
+      - qt6-shadertools-dev
+      - qt6-svg-dev
+      - rustc
+    stage-packages:
+      - libfontconfig1
+      - libqt6dbus6
+      - libqt6quick6
+      - libqt6svg6
+      - libqt6waylandclient6
+      - libqt6wlshellintegration6
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - openssh-client
+      - qml6-module-qtcore
+      - qml6-module-qtqml
+      - qml6-module-qtqml-models
+      - qml6-module-qtqml-workerscript
+      - qml6-module-qtquick
+      - qml6-module-qtquick-controls
+      - qml6-module-qtquick-effects
+      - qml6-module-qtquick-shapes
+      - qml6-module-qtquick-window
+      - qt6-qpa-plugins
+      - qt6-svg-plugins
+      - qt6-wayland
+      - qt6-xdgdesktopportal-platformtheme
+    override-pull: |
+      craftctl default
+      version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
+      test -n "$version"
+      craftctl set version="$version"
+    override-build: |
+      set -eu
+      export PATH="$CRAFT_STAGE/opt/zig:$PATH"
+      export ZIG_GLOBAL_CACHE_DIR="$CRAFT_PART_BUILD/.zig-cache"
+      vt_prefix="$CRAFT_PART_BUILD/libghostty-vt-prefix"
+      rm -rf "$vt_prefix"
+      scripts/build-libghostty-vt.sh "$vt_prefix"
+
+      export LIBGHOSTTY_VT_DIR="$vt_prefix"
+      export CARGO_TARGET_DIR="$CRAFT_PART_BUILD/snap-target"
+      cargo build --locked --release -p rex-community
+
+      install -Dm755 "$CARGO_TARGET_DIR/release/rex-community" \
+        "$CRAFT_PART_INSTALL/usr/bin/rex-community"
+
+      # qt.conf resolves bundled Qt 6.10 plugins and QML modules relative to
+      # $SNAP/usr/bin, so no QT_PLUGIN_PATH or QML_IMPORT_PATH is needed.
+      cat > "$CRAFT_PART_INSTALL/usr/bin/qt.conf" <<EOF
+      [Paths]
+      Prefix = ..
+      Plugins = lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/qt6/plugins
+      QmlImports = lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/qt6/qml
+      EOF
+
+      cat > "$CRAFT_PART_INSTALL/usr/bin/rex-community-launch" <<'EOF'
+      #!/bin/sh
+      unset QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH
+
+      # The host's /etc/fonts/conf.d links into /usr/share/fontconfig, which in
+      # the snap is core26's and empty, and $HOME is remapped, so fontconfig
+      # finds no aliases and none of the user's fonts. Use the snap's own
+      # conf.d, the host font folders, and the user's real fontconfig settings
+      # (the desktop interface allows reading them), user settings first.
+      fc_conf="$SNAP_USER_DATA/.config/rex-community-fonts.conf"
+      mkdir -p "$SNAP_USER_DATA/.config" "$SNAP_USER_COMMON/fontconfig"
+      cat > "$fc_conf" <<FC
+      <?xml version="1.0"?>
+      <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+      <fontconfig>
+        <dir>/usr/share/fonts</dir>
+        <dir>/usr/local/share/fonts</dir>
+        <dir>$SNAP_REAL_HOME/.local/share/fonts</dir>
+        <dir>$SNAP_REAL_HOME/.fonts</dir>
+        <include ignore_missing="yes">$SNAP_REAL_HOME/.config/fontconfig/fonts.conf</include>
+        <include ignore_missing="yes">$SNAP_REAL_HOME/.config/fontconfig/conf.d</include>
+        <include ignore_missing="yes">$SNAP/etc/fonts/conf.d</include>
+        <cachedir>/var/cache/fontconfig</cachedir>
+        <cachedir>$SNAP_USER_COMMON/fontconfig</cachedir>
+      </fontconfig>
+      FC
+      export FONTCONFIG_FILE="$fc_conf"
+
+      # Cursor themes: the user's own first, then gtk-common-themes'.
+      export XCURSOR_PATH="$SNAP_REAL_HOME/.local/share/icons:$SNAP_REAL_HOME/.icons:$SNAP/data-dir/icons"
+
+      exec "$SNAP/usr/bin/rex-community" "$@"
+      EOF
+      chmod 755 "$CRAFT_PART_INSTALL/usr/bin/rex-community-launch"
+      mkdir -p "$CRAFT_PART_INSTALL/data-dir/icons"
+
+      install -Dm644 packaging/rex-community.desktop \
+        "$CRAFT_PART_INSTALL/usr/share/applications/rex-community.desktop"
+      sed -i 's|^Icon=rex-community$|Icon=${SNAP}/usr/share/icons/hicolor/512x512/apps/rex-community.png|' \
+        "$CRAFT_PART_INSTALL/usr/share/applications/rex-community.desktop"
+      install -Dm644 packaging/icons/rex-community.png \
+        "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/rex-community.png"
+      for size in 16 24 32 48 64 128 256; do
+        install -Dm644 "packaging/icons/rex-community-$size.png" \
+          "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/${size}x${size}/apps/rex-community.png"
+      done
+
+      # Run on the host, not in the snap: sh /snap/rex-community/current/bin/rex-host-bridge
+      install -Dm755 snap/local/rex-host-bridge "$CRAFT_PART_INSTALL/bin/rex-host-bridge"
+
+      # Ship required license notices for this project, Lucide/Feather icons,
+      # and statically linked libghostty-vt and its vendored libraries.
+      install -Dm644 LICENSE "$CRAFT_PART_INSTALL/usr/share/doc/rex-community/LICENSE"
+      install -Dm644 LICENSES/lucide-ISC.txt "$CRAFT_PART_INSTALL/usr/share/doc/rex-community/lucide-ISC.txt"
+      install -Dm644 LICENSES/feather-MIT.txt "$CRAFT_PART_INSTALL/usr/share/doc/rex-community/feather-MIT.txt"
+      cp -a "$vt_prefix/share/licenses/libghostty-vt" \
+        "$CRAFT_PART_INSTALL/usr/share/doc/rex-community/"
+    # Qt pulls in Mesa, which the gpu extension drops in favour of mesa-2604,
+    # but not the LLVM and Z3 that Mesa's drivers need. Nothing else uses them.
+    prime:
+      - -usr/lib/*/libLLVM*
+      - -usr/lib/*/libz3*
+      - -usr/share/doc/libllvm*
+      - -usr/share/doc/libz3*

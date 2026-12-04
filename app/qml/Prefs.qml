@@ -4,7 +4,7 @@ import QtCore
 // Client settings that aren't the server's business (Rex keeps those in
 // init.lua). Machine-written, so a plain settings file.
 Settings {
-    location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/little-arms/settings.ini"
+    location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/rex-community/settings.ini"
 
     // Rex's toolbar layouts: "above", "below", "left" (sidebar) or "right".
     property string toolbarLayout: "left"

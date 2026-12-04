@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import LittleArms
+import RexCommunity
 
 // A tab's program status: a pulsing dot while working (a pie when the program
 // reports progress), an accent dot when it needs you, red when it failed, a

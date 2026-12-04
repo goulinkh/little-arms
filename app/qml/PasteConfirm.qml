@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Effects
-import LittleArms
+import RexCommunity
 
 // Asked before a paste that could run commands on its own: text with line
 // breaks into a program that hasn't asked for bracketed paste (each line

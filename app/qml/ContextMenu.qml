@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic as C
 import QtQuick.Effects
-import LittleArms
+import RexCommunity
 
 // A menu in Rex's style: a dark rounded panel with icon + title + shortcut
 // rows, the hovered row filled with the accent. Items are plain objects:

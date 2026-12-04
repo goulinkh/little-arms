@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtCore
-import LittleArms
+import RexCommunity
 import "../SettingsSchema.js" as Schema
 
 // A settings page built from SettingsSchema.js (including sub-pages like
@@ -35,7 +35,7 @@ Flickable {
     readonly property string configPath:
         StandardPaths.writableLocation(StandardPaths.ConfigLocation).toString().replace(/^file:\/\//, "") + "/rex/init.lua"
     readonly property string settingsPath:
-        StandardPaths.writableLocation(StandardPaths.ConfigLocation).toString().replace(/^file:\/\//, "") + "/little-arms/settings.ini"
+        StandardPaths.writableLocation(StandardPaths.ConfigLocation).toString().replace(/^file:\/\//, "") + "/rex-community/settings.ini"
     property string reloadNote: ""
     property bool copiedEndpoint: false
 
@@ -100,7 +100,7 @@ Flickable {
                         mipmap: true
                         sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                         sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
-                        source: Qt.resolvedUrl("../../../packaging/icons/rex.png")
+                        source: Qt.resolvedUrl("../../../packaging/icons/rex-community.png")
                     }
                     Column {
                         id: aboutTexts
@@ -109,10 +109,10 @@ Flickable {
                         anchors.right: parent.right
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
+                        spacing: 3
                         Text {
                             width: parent.width
-                            text: "Rex " + Qt.application.version
+                            text: "Rex Community Client " + Qt.application.version
                             color: Style.t.text
                             font.family: Style.uiFont
                             font.pixelSize: 13
@@ -122,11 +122,21 @@ Flickable {
                         }
                         Text {
                             width: parent.width
-                            text: "A native Rex client for Linux. Update it with your package manager."
+                            text: "Unofficial Linux client for Rex, until Superlogical ships an official one."
                             color: Style.t.textSecondary
                             font.family: Style.uiFont
                             font.pixelSize: 11
-                            lineHeight: 1.1
+                            lineHeight: 1.2
+                            wrapMode: Text.Wrap
+                            renderType: Text.NativeRendering
+                        }
+                        Text {
+                            width: parent.width
+                            text: "Not affiliated with or endorsed by Superlogical. Client only — no Rex server is bundled."
+                            color: Style.t.textTertiary
+                            font.family: Style.uiFont
+                            font.pixelSize: 11
+                            lineHeight: 1.2
                             wrapMode: Text.Wrap
                             renderType: Text.NativeRendering
                         }
@@ -212,7 +222,7 @@ Flickable {
                 }
                 SettingRow {
                     title: "Stream logging"
-                    desc: "Start Rex with LITTLE_ARMS_DEBUG=1 to log terminal streams and key mapping to stderr."
+                    desc: "Start Rex Community Client with REX_COMMUNITY_DEBUG=1 to log terminal streams and key mapping to stderr."
                 }
             }
         }
