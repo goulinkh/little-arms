@@ -86,9 +86,18 @@ jobs:
 
       - name: Publish to the Snap Store
         if: steps.channel.outputs.channel != 'none' && steps.store-auth.outputs.configured == 'true'
-        uses: snapcore/action-publish@v1
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-        with:
-          snap: ${{ steps.build.outputs.snap }}
-          release: ${{ steps.channel.outputs.channel }}
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+        run: |
+          # The store sometimes drops the connection mid-upload, so try three
+          # times. snapcraft is on the runner already: action-build installs it.
+          for attempt in 1 2 3; do
+            if snapcraft upload "$SNAP_FILE" --release "$CHANNEL"; then
+              exit 0
+            fi
+            echo "::warning::Upload attempt $attempt failed."
+            sleep 30
+          done
+          exit 1
