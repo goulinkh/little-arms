@@ -70,7 +70,8 @@ usual "Rex server isn't installed" screen.
 | Port forwarding when clicking a remote URL (`rex forward`) | Not possible; the client says so. |
 | Agent integrations (`rex skill`) | Not possible; the client says so. |
 | Hyprland corners, Ghostty font size, GNOME font | Not available: they read dotfiles or run host commands. Built-in themes, imported themes and the font settings still work. |
-| Notifications, opening links, clipboard | Work through the `desktop` interface and portals. |
+| Notifications, opening links, clipboard | Work through the `desktop` interface and portals. Checked in the sandbox: `Notify` is accepted, with the snap's icon path and OSC 9 messages. |
+| Notification sounds | The snap ships the freedesktop sound theme and `paplay`, which plays through the host's PulseAudio or PipeWire server (`audio-playback`). |
 | Settings and custom themes | Kept in `~/snap/rex-community/current/.config/rex-community/`, separate from a non-snap install. |
 
 ## Build choices
@@ -94,6 +95,17 @@ is remapped, so fontconfig would find no aliases ("monospace" turns into
 FreeSerif) and none of the user's fonts. The launcher writes a fontconfig file
 that uses the snap's own `conf.d`, the host font folders including
 `~/.local/share/fonts`, and the user's `~/.config/fontconfig`.
+
+Two runtime links are the launcher's job, not snapd's. The snap's
+`XDG_RUNTIME_DIR` is `/run/user/$UID/snap.rex-community`, but the compositor's
+Wayland socket and the PulseAudio socket are one level up. Without help, Qt
+can't find Wayland and quietly falls back to X11 through XWayland, and paplay
+finds no server. The launcher links `wayland-0` into the snap's runtime
+directory, as snapcraft's `desktop-launch` does, and sets `PULSE_SERVER`.
+
+The `gpu` extension provides Mesa, but not the permission to use the GPU:
+the `opengl` plug does that. Without it, AppArmor stops Mesa reading the
+device's ids under `/sys` and Qt draws in software.
 
 The build needs `lld`: with GNU `ld.bfd`, the Qt libraries come too early on
 the link line and QtDBus symbols go missing.

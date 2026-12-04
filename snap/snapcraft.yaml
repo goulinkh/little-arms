@@ -1,5 +1,5 @@
 name: rex-community
-title: Rex Community Client
+title: Rex Community
 base: core26
 adopt-info: rex-community
 summary: Unofficial Linux client for Rex, until Superlogical ships an official one.
@@ -58,6 +58,9 @@ apps:
       - desktop-legacy
       - home
       - network
+      # GPU access (Mesa reads the device's ids under /sys); without it Qt
+      # falls back to software rendering.
+      - opengl
       - wayland
       - x11
       - icon-themes
@@ -145,6 +148,8 @@ parts:
       - libxkbcommon0
       - libxkbcommon-x11-0
       - openssh-client
+      # Notification sounds: the files and a player. The base snap has neither.
+      - pulseaudio-utils
       - qml6-module-qtcore
       - qml6-module-qtqml
       - qml6-module-qtqml-models
@@ -158,6 +163,7 @@ parts:
       - qt6-svg-plugins
       - qt6-wayland
       - qt6-xdgdesktopportal-platformtheme
+      - sound-theme-freedesktop
     override-pull: |
       craftctl default
       version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
@@ -214,6 +220,27 @@ parts:
       </fontconfig>
       FC
       export FONTCONFIG_FILE="$fc_conf"
+
+      # The snap's XDG_RUNTIME_DIR is /run/user/$UID/snap.rex-community, so
+      # Qt doesn't find the compositor's socket one level up and falls back to
+      # X11. The wayland interface allows connecting to it; link it in, as
+      # snapcraft's desktop-launch does. snapd doesn't do this itself.
+      if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+        wl="${WAYLAND_DISPLAY:-wayland-0}"
+        case "$wl" in
+          /*) ;;
+          *)
+            if [ -S "$XDG_RUNTIME_DIR/../$wl" ] && [ ! -e "$XDG_RUNTIME_DIR/$wl" ]; then
+              mkdir -p "$XDG_RUNTIME_DIR"
+              ln -sf "../$wl" "$XDG_RUNTIME_DIR/$wl"
+            fi
+            ;;
+        esac
+        # Same for PulseAudio (PipeWire's pulse server), for paplay.
+        if [ -S "$XDG_RUNTIME_DIR/../pulse/native" ]; then
+          export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/../pulse/native"
+        fi
+      fi
 
       # Cursor themes: the user's own first, then gtk-common-themes'.
       export XCURSOR_PATH="$SNAP_REAL_HOME/.local/share/icons:$SNAP_REAL_HOME/.icons:$SNAP/data-dir/icons"

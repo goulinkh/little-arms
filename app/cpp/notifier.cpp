@@ -277,19 +277,19 @@ void Notifier::playSound(const QString &kind, qreal volume)
     if (clamped <= 0.01)
         return;
 
+    // In the snap, /usr/share is the base snap's, without sound themes; the
+    // snap ships its own copy of the freedesktop theme.
+    const QString dir = qEnvironmentVariable("SNAP") + QStringLiteral("/usr/share/sounds/freedesktop/stereo/");
+    QStringList names;
+    if (kind == QLatin1String("error"))
+        names << QStringLiteral("dialog-error") << QStringLiteral("bell");
+    else if (kind == QLatin1String("blocked"))
+        names << QStringLiteral("dialog-warning") << QStringLiteral("message-new-instant") << QStringLiteral("bell");
+    else
+        names << QStringLiteral("complete") << QStringLiteral("message") << QStringLiteral("bell");
     QStringList candidates;
-    if (kind == QLatin1String("error")) {
-        candidates << QStringLiteral("/usr/share/sounds/freedesktop/stereo/dialog-error.oga")
-                   << QStringLiteral("/usr/share/sounds/freedesktop/stereo/bell.oga");
-    } else if (kind == QLatin1String("blocked")) {
-        candidates << QStringLiteral("/usr/share/sounds/freedesktop/stereo/dialog-warning.oga")
-                   << QStringLiteral("/usr/share/sounds/freedesktop/stereo/message-new-instant.oga")
-                   << QStringLiteral("/usr/share/sounds/freedesktop/stereo/bell.oga");
-    } else {
-        candidates << QStringLiteral("/usr/share/sounds/freedesktop/stereo/complete.oga")
-                   << QStringLiteral("/usr/share/sounds/freedesktop/stereo/message.oga")
-                   << QStringLiteral("/usr/share/sounds/freedesktop/stereo/bell.oga");
-    }
+    for (const QString &name : names)
+        candidates << dir + name + QStringLiteral(".oga");
     QString soundFile;
     for (const QString &p : candidates) {
         if (QFile::exists(p)) {
